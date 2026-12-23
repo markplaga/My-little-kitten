@@ -12,7 +12,7 @@ import { B } from './skeleton.js';
 import { readGift, Present } from './gift.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), pick = a => a[Math.random() * a.length | 0];
-const GIFT = readGift(), KEY = GIFT ? 'kitten-gift' : 'kitten';
+const GIFT = readGift(), KEY = GIFT ? 'kitten-gift-' + GIFT.to : 'kitten';
 const store = { get: () => { try { return JSON.parse(localStorage[KEY] || '{}'); } catch { return {}; } }, set: o => { try { localStorage[KEY] = JSON.stringify({ ...store.get(), ...o }); } catch {} } };
 const boot = d => main({ ...store.get(), ...d }).catch(e => { console.error(e); $('veilText').textContent = 'This device could not show the kitten (3D graphics are unavailable).'; $('bar').parentNode.remove(); });
 const hot = window.claude?.hot; hot?.ready ? hot.ready(d => boot(d || {})) : boot(hot?.data || {});
