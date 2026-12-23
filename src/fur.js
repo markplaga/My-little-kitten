@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 // Hair lighting: soft wrapped diffuse, two highlights across the strand (Kajiya-Kay), and light glowing through from behind.
 const HAIR = /* glsl */`
-varying vec3 vT; varying float vTip; varying float vK;
+varying vec3 vT; varying float vTip; varying float vK; uniform float uGloss;
 #undef RE_Direct
 void RE_Direct_Hair(const in IncidentLight L, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 cc, const in PhysicalMaterial m, inout ReflectedLight o){
   float nl = dot(N, L.direction), w = clamp((nl + .35) / 1.35, 0., 1.); w = mix(w, w*w, .35);
@@ -11,7 +11,7 @@ void RE_Direct_Hair(const in IncidentLight L, const in vec3 P, const in vec3 N, 
   vec3 T = normalize(vT), H = normalize(L.direction + V);
   float a = dot(T, H) + .06, b = dot(T, H) - .10, s = smoothstep(-.1, .5, nl) * vTip;
   float s1 = pow(max(0., 1. - a*a), 90.), s2 = pow(max(0., 1. - b*b), 22.);
-  o.directSpecular += L.color * s * (s1 * .045 + s2 * .11 * m.diffuseColor);
+  o.directSpecular += L.color * s * (s1 * .045 + s2 * (.11 * m.diffuseColor + uGloss * vec3(.030, .031, .036)));
   float thru = pow(clamp(dot(V, -L.direction), 0., 1.), 3.) * vTip * smoothstep(1., .15, abs(dot(N, V)));
   o.directDiffuse += L.color * thru * .42 * sqrt(m.diffuseColor) * (1. - .5*step(.5, vK));
 }

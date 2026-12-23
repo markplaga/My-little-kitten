@@ -138,7 +138,7 @@ async function main(S) {
     const local = () => { react(r); think(r.thought, 6); }; if (!sample) { local(); log.push([text, r.thought]); log.splice(0, log.length - 5); return; }
     const first = asked++ === 0; let done = false; if (first) { local(); done = true; } else { think('…', 9); thinking = true; voice.trill(); } const late = first ? 0 : setTimeout(() => { if (!done) { done = true; local(); } }, 7000);
     try {
-      const j = await sample.json(prompt(text, { cat: COATS[state.cat].name, kind: state.cat === 'ginger' ? 'an orange tabby with white socks and amber-green eyes' : 'a fluffy ragdoll with blue eyes', place: PLACES.find(p => p.id === state.place).name, light: world.light.mood || 'soft', doing: DOING[mind.a.name], love: Math.round(mind.love * 10), play: Math.round(mind.play * 10), energy: Math.round(mind.energy * 10), name: state.person, log }), { cache: false });
+      const j = await sample.json(prompt(text, { cat: COATS[state.cat].name, kind: COATS[state.cat].kind, place: PLACES.find(p => p.id === state.place).name, light: world.light.mood || 'soft', doing: DOING[mind.a.name], love: Math.round(mind.love * 10), play: Math.round(mind.play * 10), energy: Math.round(mind.energy * 10), name: state.person, log }), { cache: false });
       clearTimeout(late); const t = String(j?.thought || '').slice(0, 170); if (!t) throw 0; if (!done) react({ act: ACTS.includes(j.action) ? j.action : null, sound: ['purr', 'meow', 'trill', 'hiss'].includes(j.sound) ? j.sound : null, love: .05 }); done = true; think(t, 7); log.push([text, t]);
     } catch (e) { clearTimeout(late); if (!done) { done = true; local(); } if (e?.code === 'not_granted') sample = null; log.push([text, r.thought]); } log.splice(0, log.length - 5);
   }

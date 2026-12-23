@@ -106,12 +106,22 @@ function fur(bone, p, n, o) { // [length, lie direction]
 
 const C = {
   ginger: {
-    name: 'Marmalade', fluff: 1, tail: 1, face: 1, eye: [[.72, .50, .10], [.36, .46, .14]], lid: [.30, .13, .08], nose: [.80, .43, .40], pad: [.86, .52, .48],
+    name: 'Marmalade', kind: 'an orange tabby with white socks and amber-green eyes', stripe: 1, socks: 1, ear: .25, tuft: [.96, .88, .78], lip: [.42, .20, .17], fluff: 1, tail: 1, face: 1, eye: [[.72, .50, .10], [.36, .46, .14]], lid: [.30, .13, .08], nose: [.80, .43, .40], pad: [.86, .52, .48],
     base: [.79, .50, .26], light: [.93, .73, .50], dark: [.60, .31, .12], white: [.97, .95, .91], inner: [.90, .60, .52],
   },
   ragdoll: {
-    name: 'Juniper', fluff: 1.28, tail: 1.35, face: 1.04, eye: [[.20, .48, .88], [.46, .72, .95]], lid: [.13, .085, .075], nose: [.42, .27, .26], pad: [.52, .36, .35],
+    name: 'Juniper', kind: 'a fluffy ragdoll with blue eyes', points: true, ear: 1, tuft: [.80, .73, .66], lip: [.22, .13, .12], fluff: 1.28, tail: 1.35, face: 1.04, eye: [[.20, .48, .88], [.46, .72, .95]], lid: [.13, .085, .075], nose: [.42, .27, .26], pad: [.52, .36, .35],
     base: [.88, .81, .72], light: [.96, .93, .87], dark: [.33, .235, .19], white: [.985, .97, .94], inner: [.72, .52, .48],
+  },
+  gray: {
+    name: 'Pebble', kind: 'a plush blue-gray kitten with green eyes', stripe: .55, socks: .30, ear: .30, tuft: [.74, .75, .78], lip: [.20, .17, .19],
+    fluff: 1.08, tail: 1.1, face: 1.02, eye: [[.66, .70, .30], [.34, .50, .30]], lid: [.13, .13, .15], nose: [.36, .33, .37], pad: [.50, .42, .46],
+    base: [.49, .50, .525], light: [.67, .68, .70], dark: [.31, .32, .345], white: [.84, .845, .86], inner: [.70, .54, .55],
+  },
+  black: {
+    name: 'Inky', kind: 'a jet-black kitten with copper-gold eyes', stripe: .3, socks: 0, ear: .5, tuft: [.27, .25, .26], lip: [.05, .04, .045],
+    fluff: 1.04, tail: 1.15, face: 1, eye: [[.98, .68, .10], [.80, .38, .05]], lid: [.05, .045, .05], nose: [.15, .12, .13], pad: [.22, .17, .18],
+    gloss: 1, base: [.15, .14, .147], light: [.235, .22, .225], dark: [.085, .08, .09], white: [.21, .195, .205], inner: [.42, .30, .31],
   },
 };
 export const COATS = C;
@@ -122,7 +132,7 @@ function paint(kind, bone, p, n, rnd) {
   const X = ax + w * .05, Y = y + w * .05, Z = z + w * .07;
   let col = mix3(c.base, c.light, clamp(.25 + w * .8 + ss(.1, -.9, n[1]) * .8));
   const head = bone === 'head' || bone === 'jaw';
-  if (kind === 'ginger') {
+  if (!c.points) {
     let d = 0, wh = 0;
     if (head) {
       const u = y - 1.66;
@@ -145,7 +155,7 @@ function paint(kind, bone, p, n, rnd) {
     }
     if (s === 'paw') wh = ss(.30, .20, y + w * .1); if (s === 'rad') wh = ss(.40, .28, y + w * .16);
     if (s === 'toe') wh = 1; if (s === 'met') wh = ss(.34, .24, y);
-    col = mix3(col, c.dark, clamp(d) * (.75 + rnd * .25)); col = mix3(col, c.white, clamp(wh));
+    col = mix3(col, c.dark, clamp(d) * (.75 + rnd * .25) * c.stripe); col = mix3(col, c.white, clamp(wh) * c.socks);
   } else {
     let d = 0, wh = 0;
     if (head) {
@@ -207,7 +217,7 @@ export function buildKitten(kind, { strands = 160000, cell = .021 } = {}) {
         const t1 = a.map((x, i) => x - b[i]), t2 = c.map((x, i) => x - d[i]);
         let n = [t1[1] * t2[2] - t1[2] * t2[1], t1[2] * t2[0] - t1[0] * t2[2], t1[0] * t2[1] - t1[1] * t2[0]], l = hypot(...n) * (back ? -1 : 1) || 1; n = n.map(x => x / l);
         const edge = max(abs(u), v), base = ss(.0, .32, v), w = [mix(.15, 1, base), 1 - mix(.15, 1, base)];
-        const outer = kind === 'ginger' ? mix3(o.base, o.dark, .25 + .45 * ss(.45, 1, v)) : o.dark;
+        const outer = o.points ? o.dark : mix3(o.base, o.dark, o.ear + .45 * ss(.45, 1, v));
         const cc = back ? outer : mix3(mix3(o.inner, [.55, .28, .25], ss(.5, 0, v) * .55), outer, ss(.82, 1, edge) * .8);
         add(p, n, cc, back ? .045 : .02, back ? 0 : 2, [B[bone], B.head], w); domin[domin.length - 1] = back ? 'earBack' : 'earIn';
       }
@@ -228,7 +238,7 @@ export function buildKitten(kind, { strands = 160000, cell = .021 } = {}) {
     for (let i = 0; i < P.count; i++) { const t = Math.floor(i / (seg + 1)) / 14, ce = cv.getPointAt(t), rr = r(t), n = [g.attributes.normal.getX(i), g.attributes.normal.getY(i), g.attributes.normal.getZ(i)]; add([ce.x + n[0] * rr[0], ce.y + n[1] * rr[1], ce.z + n[2] * (rr[2] ?? rr[1])], n, c, 0, k, [B[bone]], [1]); }
     for (const i of g.index.array) idx.push(st + i);
   };
-  const lip = kind === 'ginger' ? [.42, .20, .17] : [.22, .13, .12];
+  const lip = o.lip;
   tube([[0, 1.568, 1.522], [0, 1.545, 1.528], [0, 1.515, 1.522]], () => [.0035, .0035], lip, 'head');
   for (const k of [1, -1]) tube([[0, 1.518, 1.523], [.016 * k, 1.498, 1.528], [.040 * k, 1.487, 1.522], [.072 * k, 1.491, 1.496], [.104 * k, 1.512, 1.452]], t => [.0042 * (1 - t * .5), .0042 * (1 - t * .5)], lip, 'head');
   const jr = (x, y, z) => { const c = cos(JAW_OPEN), s = sin(JAW_OPEN); y -= J[1]; z -= J[2]; return [x, J[1] + c * y - s * z, J[2] + s * y + c * z]; };
@@ -236,7 +246,7 @@ export function buildKitten(kind, { strands = 160000, cell = .021 } = {}) {
   tube([jr(0, 1.470, 1.18), jr(0, 1.487, 1.27), jr(0, 1.487, 1.36), jr(0, 1.480, 1.44)], t => [.050 * sqrt(1 - t ** 6 * .98), .013 * sqrt(1 - t ** 4 * .95)], [.88, .47, .48], 'jaw', 1, 12);
   const tongueTo = pos.length / 3;
   for (const k of [1, -1]) {
-    tube([[.045 * k, 1.485, 1.455], [.047 * k, 1.455, 1.463], [.046 * k, 1.425, 1.458]], t => [.011 * (1 - t * .95), .011 * (1 - t * .95)], [.97, .95, .90], 'head', 3);
+    tube([[.045 * k, 1.485, 1.455], [.047 * k, 1.468, 1.460], [.046 * k, 1.450, 1.456]], t => [.011 * (1 - t * .95), .011 * (1 - t * .95)], [.97, .95, .90], 'head', 3);
     tube([jr(.036 * k, 1.470, 1.445), jr(.038 * k, 1.495, 1.455), jr(.038 * k, 1.512, 1.452)], t => [.008 * (1 - t * .95), .008 * (1 - t * .95)], [.97, .95, .90], 'jaw', 3);
   }
 
@@ -268,7 +278,7 @@ export function buildKitten(kind, { strands = 160000, cell = .021 } = {}) {
     if (bone === 'earBack' || bone === 'earIn') {
       const k = p[0] > 0 ? 1 : -1, y = p[1]; cc = [I(col, 0), I(col, 1), I(col, 2)].map(q => q <= .0031 ? q * 12.92 : 1.055 * q ** (1 / 2.4) - .055);
       if (bone === 'earBack') { L = mix(.10, .04, ss(1.86, 2.02, y)); d = [k * .2, 1, -.2]; }
-      else { const near = ss(2.18, 1.92, y); L = mix(.03, .17 * o.fluff, near * R()); d = [k * .25, .9, .15]; cc = kind === 'ginger' ? [.96, .88, .78] : [.80, .73, .66]; wd = .5; if (R() < .55) L *= .35; }
+      else { const near = ss(2.18, 1.92, y); L = mix(.03, .17 * o.fluff, near * R()); d = [k * .25, .9, .15]; cc = o.tuft; wd = .5; if (R() < .55) L *= .35; }
     } else {
       [L, d] = fur(bone, p, n, o); cc = paint(kind, bone, p, n, R());
       const g = (noise(p[0] * 16, p[1] * 16, p[2] * 16) - .5) * .7, g2 = (noise(p[0] * 16 + 40, p[1] * 16, p[2] * 16) - .5) * .7, e = L > .1 ? 1 : .35; d = [d[0] + g * e, d[1] + g2 * e, d[2]];
@@ -292,7 +302,7 @@ export function buildKitten(kind, { strands = 160000, cell = .021 } = {}) {
   /* bones, objects */
   const bones = BONES.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; });
   const inv = BONES.map(n => new THREE.Matrix4().makeTranslation(...JOINTS[n].map(v => -v))), skeleton = new THREE.Skeleton(bones, inv);
-  const U = { uTime: { value: 0 }, uTouch: { value: new THREE.Vector4(0, -9, 0, 0) }, uStroke: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector3() }, uPix: { value: .001 }, uSwell: { value: 0 }, uTongue: { value: 0 }, uWide: { value: sqrt(130000 / strands) } };
+  const U = { uTime: { value: 0 }, uTouch: { value: new THREE.Vector4(0, -9, 0, 0) }, uStroke: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector3() }, uPix: { value: .001 }, uSwell: { value: 0 }, uTongue: { value: 0 }, uGloss: { value: o.gloss ?? 0 }, uWide: { value: sqrt(130000 / strands) } };
   const group = new THREE.Group(); group.name = kind;
   const skin = new THREE.SkinnedMesh(geo, skinMaterial(U)); skin.bind(skeleton, new THREE.Matrix4()); skin.castShadow = true; skin.receiveShadow = true; skin.customDepthMaterial = depthMaterial(U); skin.frustumCulled = false;
   const hair = new THREE.SkinnedMesh(fg, furMaterial(U)); hair.bind(skeleton, new THREE.Matrix4()); hair.receiveShadow = true; hair.frustumCulled = false; hair.renderOrder = 1;

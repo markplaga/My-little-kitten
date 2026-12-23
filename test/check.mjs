@@ -17,6 +17,6 @@ await Promise.all([
     return [y < 3 && 'ignored the yarn: ' + y, k.toys.treat.eaten < 2 && 'would not eat: ' + k.toys.treat.eaten, seen.size < 8 && 'only did ' + [...seen], far > 6 && 'wandered off', f < 4 && 'missed the feather: ' + f].filter(Boolean); }),
   page(async () => { // talking
     const k = kitten, out = []; for (const [t, a] of [['roll over please', 'roll'], ['go to sleep', 'sleep'], ['come here', 'trot']]) { await k.hear(t); k.step(1 / 30); if (k.mind.a.name !== a && a !== 'trot') out.push(`"${t}" gave ${k.mind.a.name}`); if (!document.getElementById('think').textContent) out.push('no thought'); } return out; }),
-  page(async () => { const k = kitten, out = []; for (const p of ['fireside', 'meadow', 'loft', 'terrace', 'lounge']) { await k.usePlace(p); k.step(1 / 30); } await k.useCat('ragdoll'); k.step(1 / 30); if (k.state.cat !== 'ragdoll') out.push('no second cat'); return out; }),
+  page(async () => { const k = kitten, out = []; for (const p of ['fireside', 'meadow', 'loft', 'terrace', 'lounge']) { await k.usePlace(p); k.step(1 / 30); } for (const c of ['ragdoll', 'gray', 'black', 'ginger']) { await k.useCat(c); for (let i = 0; i < 30; i++) k.step(1 / 30); if (k.state.cat !== c || k.rig.w.some(w => !isFinite(w.x + w.y + w.z))) out.push('no ' + c + ' kitten'); if ((await fetch(`assets/${c}.webp`)).status !== 200) out.push('no picture of ' + c); } return out; }),
 ]);
 await b.close(); srv.close(); console.log(bad.length ? 'FAIL\n' + bad.join('\n') : 'All checks passed'); process.exit(bad.length ? 1 : 0);

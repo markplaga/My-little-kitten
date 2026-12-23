@@ -4,6 +4,8 @@ A lifelike 3D kitten that keeps you company, in the browser. Stroke it, talk to 
 
 ![Marmalade, an orange tabby kitten, batting a ball of yarn](docs/yarn.webp)
 ![Juniper, a blue-eyed ragdoll kitten, sitting among daisies](docs/meadow.webp)
+![Pebble, a gray kitten with green eyes](docs/gray.webp)
+![Inky, a black kitten with copper-gold eyes](docs/black.webp)
 
 ## What you can do
 
@@ -12,7 +14,7 @@ A lifelike 3D kitten that keeps you company, in the browser. Stroke it, talk to 
 - **Play.** Wave a feather wand for it to swat, throw a ball of yarn, or feed it a fish treat by hand. Hold the treat high and it stands up for it.
 - **Call it over.** Tap the floor and it trots there.
 - **Ask for tricks.** Two dozen, including walk, roll over, stretch, wash, pounce, knead, yawn, loaf, zoomies and sleep. Left alone, it chooses for itself.
-- **Two kittens.** Marmalade, an orange tabby, and Juniper, a ragdoll with blue eyes.
+- **Four kittens.** Marmalade, an orange tabby; Juniper, a ragdoll with blue eyes; Pebble, a plush gray with green eyes; and Inky, jet black with copper-gold eyes.
 - **Five places.** Lounge, fireside, meadow, loft and a terrace in Venice.
 - **Your own light.** Time of day, sun direction, brightness, warmth and lamps.
 - **Take its photo** with the camera button and save it.
@@ -27,7 +29,7 @@ Add this to the address, and the kitten arrives in a white box tied with a red v
 #gift&to=Ann&from=Bo&note=Merry%20Christmas!&cat=ginger
 ```
 
-Use `cat=ragdoll` for the blue-eyed one. The words stay in the link and are not sent to the server.
+`cat` can be `ginger`, `ragdoll`, `gray` or `black`. The words stay in the link and are not sent to the server.
 
 ## Run it
 
