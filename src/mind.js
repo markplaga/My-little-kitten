@@ -6,12 +6,16 @@ import { THOUGHTS } from './talk.js';
 const { sin, cos, PI, max, min, abs, random, hypot, exp } = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; }, pick = a => a[random() * a.length | 0], clamp = (x, a, b) => min(b, max(a, x));
 
+const COSY = ['sit', 'stand', 'lie', 'loaf', 'sleep', 'groom', 'washside', 'knead', 'yawn', 'meow', 'roll', 'scratch', 'shake', 'swat', 'swatturn', 'boop', 'beg', 'eat', 'sniff', 'stretch', 'wrapped', 'unbox'];
 export class Mind {
   constructor(rig, voice, toy, camera, think) {
     Object.assign(this, { rig, voice, toy, camera, think }); this.play = .6; this.love = .55; this.energy = .8; this.purring = 0; this.radius = 3.4; this.blocks = [];
     this.queue = []; this.petT = 0; this.sincePet = 99; this.thoughtT = 1.5; this.lookAt = V(0, 2, 6); this.watch = 'you'; this.watchT = 4; this.auto = true; this.bright = .6; this.cursorT = 0; this.start('sit');
   }
+  // the cat bed, in places that have one: some things are done in it, others outside it
+  get inBed() { return !!this.bed && hypot(this.rig.pos.x - this.bed.x, this.rig.pos.z - this.bed.z) < 1.25; }
   start(name, o = {}) {
+    if (this.bed && !['bedin', 'bedout'].includes(name)) { if (this.inBed ? !COSY.includes(name) : ['sleep', 'loaf', 'knead'].includes(name)) { this.after = [name, o]; name = this.inBed ? 'bedout' : 'bedin'; o = {}; } else this.after = null; }
     const r = this.rig; r.rate = {}; r.breathRate = 1; r.gait = null; this.from = this.a?.name ?? 'sit';
     this.a = { name, def: ACTIONS[name], t: 0, dt: 0, rig: r, mind: this, first: true, side: random() < .5 ? 1 : -1, mem: {}, from: this.from, dur: undefined, ...o };
     if (name === 'walk' && !o.to) this.a.to = this.spot(); this.onstart?.(name);
@@ -41,10 +45,10 @@ export class Mind {
       jump: run ? max(0, sin(ph - .6)) * .10 : 0, tailP: run ? .25 : .62, tailC: run ? .1 : 1.0, tailW: .14, neckF: .04 + .02 * sin(ph * 2), headP: .02 * sin(ph * 2 + 1), headFree: 0, z: 0, x: 0 });
     for (const k of ['hipY', 'chestY', 'arch', 'roll', 'bendY', 'twist', 'jump']) r.rate[k] = 18;
   }
-  slide(d) { const r = this.rig; r.pos.addScaledVector(r.fwd, d); const l = hypot(r.pos.x, r.pos.z), R = this.radius + .8; if (l > R) r.pos.multiplyScalar(R / l); for (const b of this.blocks) { const dx = r.pos.x - b[0], dz = r.pos.z - b[1], q = hypot(dx, dz) || 1, m = b[2] + .65; if (q < m) { r.pos.x = b[0] + dx / q * m; r.pos.z = b[1] + dz / q * m; } } }
+  slide(d) { const r = this.rig; r.pos.addScaledVector(r.fwd, d); const l = hypot(r.pos.x, r.pos.z), R = this.radius + .8; if (l > R) r.pos.multiplyScalar(R / l); for (const b of this.blocks) { if (b.bed && this.a.free) continue; const dx = r.pos.x - b[0], dz = r.pos.z - b[1], q = hypot(dx, dz) || 1, m = b[2] + .65; if (q < m) { r.pos.x = b[0] + dx / q * m; r.pos.z = b[1] + dz / q * m; } } }
   go(to, kind, top, a) { // returns the distance left
     const r = this.rig, d = V().subVectors(to, r.pos); d.y = 0; const dist = d.length(), want = Math.atan2(d.x, d.z);
-    let off = wrap(want - r.heading); for (const b of this.blocks) { const f = r.toLocal(V(b[0], 0, b[1])); if (f.z > 0 && f.z < b[2] + 1.4 && abs(f.x) < b[2] + .5 && dist > f.z) off -= (f.x > 0 ? 1 : -1) * 1.1; }
+    let off = wrap(want - r.heading); for (const b of this.blocks) { if (b.bed && a.free) continue; const f = r.toLocal(V(b[0], 0, b[1])); if (f.z > 0 && f.z < b[2] + 1.4 && abs(f.x) < b[2] + .5 && dist > f.z) off -= (f.x > 0 ? 1 : -1) * 1.1; }
     a.v = (a.v ?? 0) + (top * clamp(1.15 - abs(off) * .75, .22, 1) * clamp(dist * 1.6, .35, 1) - (a.v ?? 0)) * min(1, a.dt * 4); r.heading += clamp(off * 3.2, -3.2, 3.2) * a.dt * (kind === 'walk' ? .75 : 1.2);
     this.gait(kind, max(.35, a.v)); r.set({ bendY: r.t.bendY + clamp(off, -1, 1) * .5, headY: clamp(off * .6, -.6, .6) }); this.slide(a.v * a.dt); return dist;
   }
@@ -89,12 +93,12 @@ export class Mind {
     if (d >= 1.75 && (random() < dt * 1.6 || sp > 7)) this.start('stalk');
   }
   next() {
-    const n = this.a.name; if (this.queue.length) { const q = this.queue.shift(); return this.start(q[0], q[1]); }
+    const n = this.a.name; if (this.after) { const q = this.after; this.after = null; return this.start(q[0], q[1]); } if (this.queue.length) { const q = this.queue.shift(); return this.start(q[0], q[1]); }
     if (this.toyOn && this.auto) return this.start(['swat', 'pounce', 'stalk', 'trot'].includes(n) ? 'stand' : 'sit', { dur: 6 });
     if (n === 'sleep') { this.queue = [['yawn'], ['stretch']]; return this.start('lie', { dur: 1.2 }); } if (n === 'roll') return this.start('lie', { dur: 3 });
     if (!this.auto) return this.start(['walk', 'hop', 'stand', 'chase', 'arch', 'shake'].includes(n) ? 'stand' : n === 'lie' || n === 'loaf' ? n : 'sit', { dur: 8 });
     const w = { sit: 2.4, stand: 1, walk: 3.2, lie: 1.1, loaf: 1, groom: 1.5, washside: .9, stretch: .8, yawn: .6 + (1 - this.energy), roll: .7 * this.love + .2, scratch: .5, shake: .3, meow: .5, knead: .6 * this.love, sniff: 1, chase: .45 * this.play, hop: .7 * this.play * this.energy, pounce: .4 * this.play, nuzzle: .9 * this.love, sleep: this.energy < .35 ? 4 : .12, beg: .3 };
-    delete w[n]; if (['walk', 'hop', 'chase'].includes(n)) { delete w.walk; delete w.hop; w.sit *= 2; } if (['lie', 'loaf'].includes(n)) { w.stretch *= 2; w.roll *= 2; w.sleep *= 2; }
+    if (this.bed) { w.loaf *= 1.8; w.sleep *= 2; } delete w[n]; if (['walk', 'hop', 'chase'].includes(n)) { delete w.walk; delete w.hop; w.sit *= 2; } if (['lie', 'loaf'].includes(n)) { w.stretch *= 2; w.roll *= 2; w.sleep *= 2; }
     let s = random() * Object.values(w).reduce((x, y) => x + y); for (const k in w) if ((s -= w[k]) < 0) { if (k === 'nuzzle') { this.queue = [['nuzzle']]; const c = this.camera.position.clone(); c.y = 0; return this.start('walk', { to: c.setLength(min(this.radius * .8, c.length())) }); } return this.start(k); }
     this.start('sit');
   }
@@ -107,6 +111,12 @@ ACTIONS.stalk = { label: 'Stalk', look: 1, move: true, run: a => {
   const m = a.mind; if (!m.toyOn) return true; const p = m.toyPos().clone(); p.y = 0; const d = m.toyDist(), low = d < 3.2 && m.toy.speed < 4; const left = m.go(p, low ? 'walk' : d > 4 ? 'run' : 'trot', low ? .9 : d > 4 ? 5 : 3, a);
   if (low) a.rig.set({ hipY: a.rig.t.hipY - .28, chestY: a.rig.t.chestY - .42, tailP: .05, tailC: -.1, tailW: .22, headP: 0, neckP: -.2 }); a.rig.pupilT = 1; a.rig.t.lidL = a.rig.t.lidR = 1; return left < 1.45 || a.t > 5 || (low && left < 2.6 && a.t > 1.2); } };
 ACTIONS.swatturn = { label: 'Turn', look: 1, run: a => { a.rig.set({ ...pose('stand'), lidL: 1, lidR: 1, tailW: .3 }); const l = a.mind.toyLocal(), s = Math.atan2(l.x, l.z); a.rig.heading += clamp(s * 5, -4, 4) * a.dt; return abs(s) < .3 || a.t > 1.6; } };
+const front = (b, d) => new THREE.Vector3(b.x + sin(b.yaw) * d, 0, b.z + cos(b.yaw) * d);
+ACTIONS.bedin = { label: 'To bed', look: .4, move: true, run: a => { // round to the low side, in, turn about
+  const m = a.mind, b = m.bed; if (!b) return true; a.st ??= m.inBed ? 2 : 0; a.s0 ??= 0; const since = a.t - a.s0;
+  if (a.st === 0) { if (m.go(front(b, 3.0), 'walk', 1.5, a) < .4 || since > 9) { a.st = 1; a.s0 = a.t; a.free = true; } } else if (a.st === 1) { if (m.go(front(b, 0), 'walk', 1.1, a) < .16 || since > 6) { a.st = 2; a.s0 = a.t; } }
+  else { a.free = true; const d = wrap(b.yaw - a.rig.heading); m.gait('walk', .45); a.rig.heading += clamp(d * 3 + (a.side * .4), -2.4, 2.4) * a.dt; const k = min(1, a.dt * 3); a.rig.pos.x += (b.x - a.rig.pos.x) * k; a.rig.pos.z += (b.z - a.rig.pos.z) * k; return abs(d) < .22 || since > 5; } return false; } };
+ACTIONS.bedout = { label: 'Out of bed', look: .5, move: true, run: a => { const m = a.mind, b = m.bed; if (!b) return true; a.free = true; return m.go(front(b, 3.4), 'walk', 1.5, a) < .55 || a.t > 6; } };
 // a treat from the hand: reach, crunch, chew, lick the lips
 const MOUTH = [0, 1.50 - JOINTS.head[1], 1.57 - JOINTS.head[2]];
 ACTIONS.eat = { label: 'Eat', look: .55, run: a => {

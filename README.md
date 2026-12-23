@@ -4,6 +4,7 @@ A lifelike 3D kitten that keeps you company, in the browser. Stroke it, talk to 
 
 ![Marmalade, an orange tabby kitten, batting a ball of yarn](docs/yarn.webp)
 ![Juniper, a blue-eyed ragdoll kitten, sitting among daisies](docs/meadow.webp)
+![A kitten in a plaid cat bed in front of a log fire](docs/cabin.webp)
 ![Pebble, a gray kitten with green eyes](docs/gray.webp)
 ![Inky, a black kitten with copper-gold eyes](docs/black.webp)
 
@@ -15,7 +16,7 @@ A lifelike 3D kitten that keeps you company, in the browser. Stroke it, talk to 
 - **Call it over.** Tap the floor and it trots there.
 - **Ask for tricks.** Two dozen, including walk, roll over, stretch, wash, pounce, knead, yawn, loaf, zoomies and sleep. Left alone, it chooses for itself.
 - **Four kittens.** Marmalade, an orange tabby; Juniper, a ragdoll with blue eyes; Pebble, a plush gray with green eyes; and Inky, jet black with copper-gold eyes.
-- **Five places.** Lounge, fireside, meadow, loft and a terrace in Venice.
+- **Six places.** Lounge, log cabin, fireside, meadow, loft and a terrace in Venice. In the cabin the kitten has its own bed by the fire: it walks in, turns round and settles down to sleep. Tap the bed to send it there.
 - **Your own light.** Time of day, sun direction, brightness, warmth and lamps.
 - **Take its photo** with the camera button and save it.
 
@@ -35,7 +36,7 @@ Add this to the address, and the kitten arrives in a white box tied with a red v
 
 ```
 npm start     # then open http://localhost:8000
-npm test      # runs every trick, five minutes of free play, the toys, the talk and all five places
+npm test      # runs every trick, five minutes of free play, the toys, the talk and all six places
 ```
 
 There is no build step: the page is plain files. To put it online with GitHub Pages, open Settings, then Pages, and choose the `main` branch and the root folder.
