@@ -1,19 +1,41 @@
-# Pocket kitten
+# My little kitten
 
-A lifelike 3D kitten that lives in the browser. Stroke it, talk to it, wave a feather, and read what it is thinking.
+A lifelike 3D kitten that keeps you company, in the browser. Stroke it, talk to it, throw it some yarn, and watch what it's thinking.
 
-- **Two cats:** Marmalade (ginger tabby) and Juniper (blue-eyed ragdoll), each with up to 170,000 strands of fur.
-- **Five places:** sunny lounge, fireside cabin, summer meadow, city loft, Venice terrace.
-- **23 tricks** on one skeleton: come, walk, zoomies, sit, lie, loaf, roll over, stretch, wash face, wash flank, scratch, shake, yawn, meow, make biscuits, pounce, swat, stand tall, arch, chase tail, head bump, sniff, sleep. It also does them on its own.
-- **Light:** morning, noon, golden and night, plus brightness, sun position, warmth and a lamp or fire.
-- **Feather wand:** the kitten stalks, swats and pounces, and its paws really knock the feather.
-- **Talk:** type or speak. It purrs, reacts and answers in a thought bubble. As a claude.ai artifact, Claude can write the thoughts; elsewhere the kitten answers from its own list.
+![Marmalade, an orange tabby kitten, batting a ball of yarn](docs/yarn.webp)
+![Juniper, a blue-eyed ragdoll kitten, sitting among daisies](docs/meadow.webp)
+
+## What you can do
+
+- **Talk to it.** Type or speak. It purrs, trills or meows back, and a thought bubble shows what's on its mind.
+- **Stroke it.** Drag over the fur and it leans in and purrs. Tap its nose for a boop.
+- **Play.** Wave a feather wand for it to swat, throw a ball of yarn, or feed it a fish treat by hand. Hold the treat high and it stands up for it.
+- **Call it over.** Tap the floor and it trots there.
+- **Ask for tricks.** Two dozen, including walk, roll over, stretch, wash, pounce, knead, yawn, loaf, zoomies and sleep. Left alone, it chooses for itself.
+- **Two kittens.** Marmalade, an orange tabby, and Juniper, a ragdoll with blue eyes.
+- **Five places.** Lounge, fireside, meadow, loft and a terrace in Venice.
+- **Your own light.** Time of day, sun direction, brightness, warmth and lamps.
+- **Take its photo** with the camera button and save it.
+
+It remembers you between visits, on your own device.
 
 ## Run it
-`npm start`, then open http://localhost:8000. There is no build step. `npm test` needs Playwright.
 
-## Controls
-Drag on the kitten to stroke it, drag elsewhere to look around, scroll or pinch to zoom.
+```
+npm start     # then open http://localhost:8000
+npm test      # runs every trick, five minutes of free play, the toys, the talk and all five places
+```
+
+There is no build step: the page is plain files. To put it online with GitHub Pages, open Settings, then Pages, and choose the `main` branch and the root folder.
+
+## How it's made
+
+- The kitten's body is a mathematical shape, turned into a mesh as the page loads and covered in up to 170,000 strands of fur, each lit like real hair.
+- Movement comes from a skeleton with springs on every joint. The paws take real steps and stay put on the ground; nothing is a recorded animation.
+- Purrs, meows and crunching are made live from scratch, with no recordings.
+- As it loads, the page times itself and picks a level of detail the device can draw smoothly.
+- In a Claude artifact, Claude can write the kitten's replies. Elsewhere it uses its own built-in ones, and what you type stays on your device. Speaking uses your browser's own speech recognition, which may send audio to the browser's maker.
+- The fonts come from Google Fonts. Everything else is in this folder.
 
 ## Credits
 - three.js 0.170 (MIT).

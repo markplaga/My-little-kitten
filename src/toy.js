@@ -47,7 +47,7 @@ export class Ball {
     for (let i = 0; i < S; i++) {
       if (this.held) { p.lerp(this.aim, 1 - Math.exp(-h * 18)); v.set(0, 0, 0); } else {
         v.y -= 42 * h; p.addScaledVector(v, h); if (p.y < R) { p.y = R; if (v.y < -1.4) { this.onbounce?.(-v.y); v.y *= -.5; } else v.y = 0; } if (p.y < R + .02) { const k = Math.exp(-h * .85); v.x *= k; v.z *= k; if (Math.hypot(v.x, v.z) < .12) v.x = v.z = 0; }
-        const l = Math.hypot(p.x, p.z), m = this.radius + .7; if (l > m) { const nx = p.x / l, nz = p.z / l, d = v.x * nx + v.z * nz; p.x = nx * m; p.z = nz * m; if (d > 0) { v.x -= 1.6 * d * nx; v.z -= 1.6 * d * nz; } }
+        const l = Math.hypot(p.x, p.z), m = this.radius + .7; if (l > m) { const nx = p.x / l, nz = p.z / l, d = v.x * nx + v.z * nz; if (d > 0) { p.x = nx * m; p.z = nz * m; v.x -= 1.6 * d * nx; v.z -= 1.6 * d * nz; } }
         for (const b of this.blocks) { const dx = p.x - b[0], dz = p.z - b[1], q = Math.hypot(dx, dz) || 1, r = b[2] + R; if (q < r) { const nx = dx / q, nz = dz / q, d = v.x * nx + v.z * nz; p.x = b[0] + nx * r; p.z = b[1] + nz * r; if (d < 0) { v.x -= 1.6 * d * nx; v.z -= 1.6 * d * nz; } } }
         if (rig && p.y < 1) for (const n of [-.75, -.25, .25]) { const c = rig.local(0, 0, n), dx = p.x - c.x, dz = p.z - c.z, q = Math.hypot(dx, dz) || 1; if (q < .55) { p.x = c.x + dx / q * .55; p.z = c.z + dz / q * .55; v.x += dx / q * .5; v.z += dz / q * .5; } }
       }

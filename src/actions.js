@@ -11,10 +11,10 @@ export const POSE = {
   sit: { hipY: .44, chestY: 1.10, z: .22, arch: -.10, neckP: .1, tailP: -.2, tailC: .2, tailY: .9, tailYC: 3.3, tailW: .10, ...legs({ FL: [.17, 0, .42], FR: [-.17, 0, .42], HL: [.32, 0, .02, -.95], HR: [-.32, 0, .02, -.95] }) },
   crouch: { hipY: .72, chestY: .60, arch: .25, z: -.05, neckF: .05, tailP: .1, tailC: -.2, tailW: .25, tailF: 3.2, ...legs({ FL: [.23, 0, -.95], FR: [-.23, 0, -.95], HL: [.26, 0, -.36, -.40], HR: [-.26, 0, -.36, -.40] }) },
   lie: { hipY: .42, chestY: .48, arch: .0, tailP: -.1, tailC: .1, tailY: .4, tailYC: 1.2, tailW: .12, ...legs({ FL: [.20, 0, 1.02], FR: [-.20, 0, 1.02], HL: [.40, 0, -.22, -.95], HR: [-.40, 0, -.22, -.95] }) },
-  loaf: { hipY: .38, chestY: .40, arch: .30, z: .02, tailP: -.1, tailC: .1, tailY: .7, tailYC: 2.0, tailW: .05, ...legs({ FL: [.12, 0, .50], FR: [-.12, 0, .50], HL: [.36, 0, -.28, -.95], HR: [-.36, 0, -.28, -.95] }) },
-  curl: { hipY: .37, chestY: .38, roll: .55, bendY: 1.9, arch: .5, headFree: 1, headP: -.75, headY: .75, headR: .35, neckP: -.4, tailP: -.1, tailC: 0, tailY: -.9, tailYC: -2.6, tailW: .02, lidL: 0, lidR: 0,
+  loaf: { hipY: .43, chestY: .46, arch: .30, z: .02, tailP: -.1, tailC: .1, tailY: .7, tailYC: 2.0, tailW: .05, ...legs({ FL: [.12, 0, .50], FR: [-.12, 0, .50], HL: [.36, 0, -.28, -.95], HR: [-.36, 0, -.28, -.95] }) },
+  curl: { hipY: .43, chestY: .45, roll: .55, bendY: 1.9, arch: .5, headFree: 1, headP: -.75, headY: .75, headR: .35, neckP: -.4, tailP: -.1, tailC: 0, tailY: -.9, tailYC: -2.6, tailW: .02, lidL: 0, lidR: 0,
     ...legs({ FL: [.20, .78, .72, .6, 0, 1], FR: [-.12, .74, .74, .6, 0, 1], HL: [.24, .72, -.22, .4, 0, 1], HR: [-.10, .72, -.20, .4, 0, 1] }) },
-  back: { hipY: .40, chestY: .42, roll: PI * .94, arch: .30, headFree: 1, headP: -.35, tailP: -.6, tailC: .5, tailW: .25,
+  back: { hipY: .44, chestY: .46, roll: PI * .94, arch: .30, headFree: 1, headP: -.35, tailP: -.6, tailC: .5, tailW: .25,
     ...legs({ FL: [.24, .66, .60, 1.0, 0, 1], FR: [-.24, .66, .60, 1.0, 0, 1], HL: [.36, .55, -.44, .7, 0, 1], HR: [-.36, .55, -.44, .7, 0, 1] }) },
   tall: { hipY: 1.02, chestY: 1.98, z: .30, arch: .05, tailP: -.5, tailC: 1.2, tailW: .15, ...legs({ HL: [.26, 0, -.22, -.2], HR: [-.26, 0, -.22, -.2], FL: [.17, 1.95, .62, .7, 0, 0], FR: [-.17, 1.95, .62, .7, 0, 0] }) },
 };

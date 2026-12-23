@@ -40,10 +40,10 @@ async function main(S) {
 
   /* view */
   const cam = { yaw: world.yaw ?? .5, pitch: .08, dist: 7.4, tgt: V(0, .95, 0), y: .95, want: 0 }; let W = 1, H = 1, ratio = Math.min(devicePixelRatio || 1, small ? 2 : 2);
-  let off = 0; const wide = () => W >= 1000, shift = k => { const s = tab && !wide() ? $('sheet').offsetHeight * .5 : 0, want = Math.min(80, H * .08) + Math.min(s, H * .13); if (Math.abs(want - off) < .4 && k < 1) return; off += (want - off) * k; camera.setViewOffset(W, H, 0, off, W, H); camera.updateProjectionMatrix(); };
+  let off = 0; const wide = () => W >= 1000, shift = k => { const s = tab && !wide() ? Math.max(0, $('sheet').offsetHeight - H * .16) * .7 : 0, want = Math.min(80, H * .08) + Math.min(s, H * .13); if (Math.abs(want - off) < .4 && k < 1) return; off += (want - off) * k; camera.setViewOffset(W, H, 0, off, W, H); camera.updateProjectionMatrix(); };
   let tab = null; const size = () => { W = innerWidth; H = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); camera.aspect = W / H; camera.fov = W < H ? 38 : 30; shift(1); }; addEventListener('resize', size);
   let calm = 0, behind = 0; const still = matchMedia('(prefers-reduced-motion:reduce)').matches; // drift round when the kitten has turned its back for a while
-  const drift = dt => { calm += dt; const d = Math.atan2(Math.sin(cam.yaw - rig.heading), Math.cos(cam.yaw - rig.heading)); behind = Math.abs(d) > 1.9 ? behind + dt : Math.abs(d) < 1.15 ? 0 : behind; if (still || calm < 5 || behind < 2.2 || pts.size || (playing && playing !== 'ball')) { cam.spin = (cam.spin || 0) * Math.exp(-dt * 3); } else cam.spin = (cam.spin || 0) + (-Math.sign(d) * .42 - (cam.spin || 0)) * Math.min(1, dt * 1.2); cam.yaw += cam.spin * dt; };
+  const drift = dt => { calm += dt; const q = cam.yaw - rig.heading - (mind.a.name === 'sleep' ? 1.2 : 0), d = Math.atan2(Math.sin(q), Math.cos(q)); behind = Math.abs(d) > 1.9 ? behind + dt : Math.abs(d) < 1.15 ? 0 : behind; if (still || calm < 5 || behind < 2.2 || pts.size || (playing && playing !== 'ball')) { cam.spin = (cam.spin || 0) * Math.exp(-dt * 3); } else cam.spin = (cam.spin || 0) + (-Math.sign(d) * .42 - (cam.spin || 0)) * Math.min(1, dt * 1.2); cam.yaw += cam.spin * dt; };
   const place = dt => {
     if (dt < 1) drift(dt);
     shift(1 - Math.exp(-dt * 6));
@@ -62,7 +62,7 @@ async function main(S) {
   canvas.addEventListener('pointerdown', e => {
     down = { x: e.clientX, y: e.clientY, t: performance.now(), on: null };
     voice.wake(); $('say').blur(); pts.set(e.pointerId, e); try { canvas.setPointerCapture(e.pointerId); } catch {} if (pts.size === 2) { mode = 'pinch'; endPet(); const [a, b] = [...pts.values()]; pinch = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); return; }
-    if (toy.on && e.button === 0) { mode = 'toy'; if (playing === 'ball') { toy.held = true; toy.pos.copy(ray.ray.at(2.4, V())); } steer(e); return; } const h = e.button === 0 && onCat(e); if (h) { mode = 'pet'; down.on = h.n; pet(h, e); } else { mode = 'look'; if (!$('sheet').hidden) openTab(null); }
+    if (toy.on && e.button === 0) { mode = 'toy'; if (playing === 'ball') { aim(e); toy.held = true; toy.pos.copy(ray.ray.at(2.4, V())); } steer(e); return; } const h = e.button === 0 && onCat(e); if (h) { mode = 'pet'; down.on = h.n; pet(h, e); } else { mode = 'look'; if (!$('sheet').hidden) openTab(null); }
   });
   canvas.addEventListener('pointermove', e => {
     const o = pts.get(e.pointerId); if (!o) { if (toy.on) { if (playing !== 'ball') steer(e); } else { aim(e); mind.cursor = ray.ray.at(camera.position.distanceTo(rig.w[B.head]) * .55, V()); if (Math.random() < .06) mind.cursorT = 1.6 + Math.random() * 2; } if (!toy.on) canvas.classList.toggle('pet', !!onCat(e)); return; } const dx = e.clientX - o.clientX, dy = e.clientY - o.clientY; pts.set(e.pointerId, e);
