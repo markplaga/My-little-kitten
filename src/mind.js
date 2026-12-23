@@ -9,7 +9,7 @@ const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; ret
 export class Mind {
   constructor(rig, voice, toy, camera, think) {
     Object.assign(this, { rig, voice, toy, camera, think }); this.play = .6; this.love = .55; this.energy = .8; this.purring = 0; this.radius = 3.4; this.blocks = [];
-    this.queue = []; this.petT = 0; this.sincePet = 99; this.thoughtT = 1.5; this.lookAt = V(0, 2, 6); this.watch = 'you'; this.watchT = 4; this.auto = true; this.bright = .6; this.start('sit');
+    this.queue = []; this.petT = 0; this.sincePet = 99; this.thoughtT = 1.5; this.lookAt = V(0, 2, 6); this.watch = 'you'; this.watchT = 4; this.auto = true; this.bright = .6; this.cursorT = 0; this.start('sit');
   }
   start(name, o = {}) {
     const r = this.rig; r.rate = {}; r.breathRate = 1; r.gait = null; this.from = this.a?.name ?? 'sit';
@@ -27,7 +27,7 @@ export class Mind {
   toyLocal() { return this.rig.toLocal(this.toyPos()); } toyDist() { const l = this.toyPos(); return hypot(l.x - this.rig.pos.x, l.z - this.rig.pos.z); } toyHigh() { return this.toyPos().y; }
   hitToy(r, k = 0) {
     if (!this.toyOn) return true; const paws = ['pawL', 'pawR'].map(n => this.rig.w[this.rig.cat.bones.length ? BI[n] : 0]);
-    for (const p of paws) if (p.distanceTo(this.toy.pos) < r) { if (this.toy.cool > 0) return true; this.toy.hit(V(-k * (3 + random() * 3), 2 + random() * 3, 2 + random() * 3).applyAxisAngle(V(0, 1, 0), this.rig.heading)); this.voice?.tap(); this.play = max(.1, this.play - .015); this.hits = (this.hits || 0) + 1; this.onhit?.(this.hits); return true; }
+    for (const p of paws) if (p.distanceTo(this.toy.pos) < r) { if (this.toy.cool > 0) return true; this.toy.hit(V(-k * (3 + random() * 3), 2 + random() * 3, 2 + random() * 3).applyAxisAngle(V(0, 1, 0), this.rig.heading)); this.voice?.tap(!this.toy.R); this.play = max(.1, this.play - .015); this.hits = (this.hits || 0) + 1; this.onhit?.(this.hits); return true; }
     return false;
   }
   face(rate) { const t = this.toyOn ? this.toyPos() : this.lookAt, d = wrap(Math.atan2(t.x - this.rig.pos.x, t.z - this.rig.pos.z) - this.rig.heading); this.rig.heading += clamp(d, -1, 1) * min(1, rate * this.a.dt); }
@@ -62,12 +62,12 @@ export class Mind {
     this.attend(dt, a); if (done) this.next();
     if (this.toyOn && this.auto && d.idle && a.t > .5 && a.name !== 'sleep') this.hunt(dt); else this.huntT = 0;
     this.energy = clamp(this.energy + dt * (a.name === 'sleep' ? .03 : d.move ? -.006 : -.0012), .05, 1); this.play = clamp(this.play + dt * .003, 0, 1); this.love = clamp(this.love - dt * .0008, 0, 1);
-    this.thoughtT -= dt; if (this.thoughtT < 0) { this.thoughtT = 9 + random() * 7; this.think(pick(THOUGHTS[this.petting ? 'pet' : this.toyOn ? 'toy' : a.name] ?? THOUGHTS.idle)); }
+    this.thoughtT -= dt; if (this.thoughtT < 0) { this.thoughtT = 9 + random() * 7; this.think(pick(THOUGHTS[this.petting ? 'pet' : this.toyOn ? this.toy.food ? 'treat' : this.toy.R ? 'ball' : 'toy' : a.name] ?? THOUGHTS.idle)); }
   }
   petted(dt) { this.sincePet = 0; this.purr(1); this.love = min(1, this.love + dt * .06); const r = this.rig, w = sin(r.time * 1.6); if (['stand', 'sit', 'lie', 'loaf'].includes(this.a.name)) { const c = r.toLocal(this.petAt ?? r.pos), side = clamp(c.x * 2, -1, 1); r.t.lidL = r.t.lidR = .10; r.t.headP = (r.t.headP || 0) + .20; r.t.headR = -side * .28 + .06 * w; r.t.neckF = .06; r.t.chestY += .04; r.t.tailP += .2; r.t.earB = .22; this.a.dur = max(this.a.dur ?? 0, this.a.t + 1.2); } }
   attend(dt, a) { // where the eyes and head go
     const r = this.rig; this.watchT -= dt; if (this.watchT < 0) { this.watchT = 1.6 + random() * 4; this.watch = random() < .62 ? 'you' : 'about'; if (this.watch === 'about') this.spotAt = r.local((random() - .5) * 7, .3 + random() * 2.4, 2 + random() * 4); }
-    const tgt = this.toyOn && a.name !== 'sleep' ? this.toyPos() : this.watch === 'you' || !this.spotAt ? this.camera.position : this.spotAt; this.lookAt.lerp(tgt, 1 - exp(-dt * (this.toyOn ? 14 : 7)));
+    const tgt = this.toyOn && a.name !== 'sleep' ? this.toyPos() : (this.cursorT -= dt) > 0 && this.cursor && a.name !== 'sleep' ? this.cursor : this.watch === 'you' || !this.spotAt ? this.camera.position : this.spotAt; this.lookAt.lerp(tgt, 1 - exp(-dt * (this.toyOn ? 14 : 7)));
     r.gaze.copy(this.lookAt); const look = (d => d === undefined ? 1 : d)(a.def.look) * (this.petting ? .35 : 1); r.gazeW += ((a.def.look === 0 ? .25 : 1) - r.gazeW) * min(1, dt * 5);
     if (look > 0) {
       const h = r.headPoint(), v = this.lookAt.clone().sub(h); let yaw = wrap(Math.atan2(v.x, v.z) - r.heading), pit = Math.atan2(v.y, hypot(v.x, v.z)); if (abs(yaw) > 2.2) yaw = pit = 0;
@@ -76,8 +76,12 @@ export class Mind {
       r.base.headY = r.base.headP = this.toyOn ? 14 : 8;
     }
   }
+  offered(dt) { // somebody is holding out food
+    const d = this.toyDist(), l = this.toyLocal(), h = this.toyHigh(), r = this.rig; this.huntT = (this.huntT || 0) + dt; r.pupilT = .9; r.t.lidL = r.t.lidR = .95; if (!this.toy.ready || this.huntT < .3) return;
+    if (d > 2.45) { const p = this.toyPos().clone().setY(0), k = p.clone().sub(r.pos); return this.start('trot', { to: p.addScaledVector(k, -1.55 / max(d, .1)) }); } if (l.z < .2 || abs(Math.atan2(l.x, l.z)) > .8) return this.start('swatturn'); if (h > 2.25) return this.start('beg', { dur: 2.4 }); this.start('eat');
+  }
   hunt(dt) {
-    const d = this.toyDist(), l = this.toyLocal(), h = this.toyHigh(), sp = this.toy.speed; this.huntT = (this.huntT || 0) + dt; const r = this.rig; r.pupilT = 1; r.t.lidL = r.t.lidR = 1;
+    if (this.toy.food) return this.offered(dt); const d = this.toyDist(), l = this.toyLocal(), h = this.toyHigh(), sp = this.toy.speed; this.huntT = (this.huntT || 0) + dt; const r = this.rig; r.pupilT = 1; r.t.lidL = r.t.lidR = 1;
     if (this.huntT < .35) return; const ahead = l.z > .2 && abs(Math.atan2(l.x, l.z)) < .8;
     if (d < 1.75 && ahead && h < 2.9) return this.start(h > 1.7 || random() < .82 ? 'swat' : 'pounce');
     if (d < 1.75) { this.start('swatturn'); return; }
@@ -86,7 +90,7 @@ export class Mind {
   }
   next() {
     const n = this.a.name; if (this.queue.length) { const q = this.queue.shift(); return this.start(q[0], q[1]); }
-    if (this.toyOn && this.auto) return this.start(['swat', 'pounce', 'stalk'].includes(n) ? 'stand' : 'sit', { dur: 6 });
+    if (this.toyOn && this.auto) return this.start(['swat', 'pounce', 'stalk', 'trot'].includes(n) ? 'stand' : 'sit', { dur: 6 });
     if (n === 'sleep') { this.queue = [['yawn'], ['stretch']]; return this.start('lie', { dur: 1.2 }); } if (n === 'roll') return this.start('lie', { dur: 3 });
     if (!this.auto) return this.start(['walk', 'hop', 'stand', 'chase', 'arch', 'shake'].includes(n) ? 'stand' : n === 'lie' || n === 'loaf' ? n : 'sit', { dur: 8 });
     const w = { sit: 2.4, stand: 1, walk: 3.2, lie: 1.1, loaf: 1, groom: 1.5, washside: .9, stretch: .8, yawn: .6 + (1 - this.energy), roll: .7 * this.love + .2, scratch: .5, shake: .3, meow: .5, knead: .6 * this.love, sniff: 1, chase: .45 * this.play, hop: .7 * this.play * this.energy, pounce: .4 * this.play, nuzzle: .9 * this.love, sleep: this.energy < .35 ? 4 : .12, beg: .3 };
@@ -96,10 +100,18 @@ export class Mind {
   }
   come() { const c = this.camera.position.clone(); c.y = 0; c.setLength(min(this.radius * .85, c.length() * .6)); this.ask('trot', { to: c }); this.queue = [['nuzzle']]; }
 }
-import { B as BI } from './skeleton.js';
+import { B as BI, JOINTS } from './skeleton.js';
 // getting about with a purpose
 ACTIONS.trot = { label: 'Come here', look: .6, move: true, run: a => a.mind.go(a.to ??= a.mind.spot(), 'trot', 3, a) < .35 || a.t > 5 };
 ACTIONS.stalk = { label: 'Stalk', look: 1, move: true, run: a => {
   const m = a.mind; if (!m.toyOn) return true; const p = m.toyPos().clone(); p.y = 0; const d = m.toyDist(), low = d < 3.2 && m.toy.speed < 4; const left = m.go(p, low ? 'walk' : d > 4 ? 'run' : 'trot', low ? .9 : d > 4 ? 5 : 3, a);
   if (low) a.rig.set({ hipY: a.rig.t.hipY - .28, chestY: a.rig.t.chestY - .42, tailP: .05, tailC: -.1, tailW: .22, headP: 0, neckP: -.2 }); a.rig.pupilT = 1; a.rig.t.lidL = a.rig.t.lidR = 1; return left < 1.45 || a.t > 5 || (low && left < 2.6 && a.t > 1.2); } };
 ACTIONS.swatturn = { label: 'Turn', look: 1, run: a => { a.rig.set({ ...pose('stand'), lidL: 1, lidR: 1, tailW: .3 }); const l = a.mind.toyLocal(), s = Math.atan2(l.x, l.z); a.rig.heading += clamp(s * 5, -4, 4) * a.dt; return abs(s) < .3 || a.t > 1.6; } };
+// a treat from the hand: reach, crunch, chew, lick the lips
+const MOUTH = [0, 1.50 - JOINTS.head[1], 1.57 - JOINTS.head[2]];
+ACTIONS.eat = { label: 'Eat', look: .55, run: a => {
+  const { t, rig, mind } = a, y = mind.toy; if (!y?.food || !y.on) return true; if (a.first) { a.n = 0; a.low = clamp(1.9 - mind.toyHigh(), 0, 1.5); a.p = a.from === 'sit' || a.from === 'eat' ? 'sit' : 'stand'; }
+  const near = min(1, t / .5) * (t < 2 ? 1 : max(0, 1 - (t - 2) * 2)), chew = t > .55 && t < 2.7 ? .5 + .5 * sin(t * 17) : 0, lick = t > 2.8 && t < 3.7 ? max(0, sin((t - 2.8) * 10.5)) : 0; y.mouth = t > .15 && a.n < 3 ? rig.headPoint(...MOUTH) : null;
+  if (t > .6 + a.n * .42 && a.n < 3) { a.n++; y.bite(); mind.voice?.crunch(); if (a.n === 3) { y.finish(); mind.love = min(1, mind.love + .07); mind.purr(1.2); mind.energy = min(1, mind.energy + .05); mind.onfed?.(y.eaten); } }
+  const s = pose(a.p); rig.set({ ...s, neckF: .10 * near, chestY: s.chestY - .16 * a.low * near, neckP: -.35 * a.low * near, headP: -.12 * a.low * near + .03 * chew, headR: .10 * sin(t * 4) * (chew > 0 ? 1 : 0), jaw: t < .55 ? .55 * near : .22 * chew + .20 * lick, tongue: lick * .9, lidL: t > .6 ? .12 : .9, lidR: t > .6 ? .12 : .9, tailP: .7, earB: -.05 }); mind.face(4); return t > 3.9; } };
+ACTIONS.boop = { label: 'Boop', look: .8, run: a => { const t = a.t, k = min(1, t / .07) * max(0, 1 - max(0, t - .22) / .5); a.p ??= ['stand', 'lie', 'loaf'].includes(a.from) ? a.from : 'sit'; const s = pose(a.p); a.rig.set({ ...s, headP: .22 * k, neckF: -.10 * k, lidL: .82 - .82 * k, lidR: .82 - .82 * k, earB: .7 * k, jaw: 0, headR: .25 * max(0, sin((t - .5) * 4)) * (t > .5 ? 1 : 0), tongue: t > .9 && t < 1.3 ? .8 : 0 }); a.rig.rate.headP = 24; a.rig.rate.neckF = 24; return t > 1.7; } };

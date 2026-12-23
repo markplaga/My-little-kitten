@@ -4,7 +4,7 @@ import { Rig } from './rig.js';
 import { Mind } from './mind.js';
 import { ACTIONS } from './actions.js';
 import { Voice } from './voice.js';
-import { Toy } from './toy.js';
+import { Toy, Ball, Treat } from './toy.js';
 import { World, PLACES, MOODS } from './world.js';
 import { Lens } from './lens.js';
 import { reply, prompt, ACTS, THOUGHTS } from './talk.js';
@@ -19,9 +19,9 @@ async function main(S) {
   const Q = new URLSearchParams(location.search), canvas = $('view'), small = matchMedia('(pointer:coarse)').matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .1, 400), world = new World(scene, renderer, small), voice = new Voice(), lens = new Lens(renderer), toy = new Toy(scene);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .1, 400), world = new World(scene, renderer, small), voice = new Voice(), lens = new Lens(renderer), toys = { feather: new Toy(scene), ball: new Ball(scene), treat: new Treat(scene) }; let toy = toys.feather, playing = '';
   const progress = (p, t) => { $('bar').style.transform = `scaleX(${p})`; if (t) $('veilText').textContent = t; }, rest = ms => new Promise(r => setTimeout(r, ms));
-  let state = { cat: COATS[S.cat] ? S.cat : 'ginger', place: PLACES.some(p => p.id === S.place) ? S.place : PLACES[0].id, person: S.person || '', light: S.light || {}, sound: S.sound !== false }, cat, rig, mind; const cats = {}, log = [];
+  let state = { cat: COATS[S.cat] ? S.cat : 'ginger', place: PLACES.some(p => p.id === S.place) ? S.place : PLACES[0].id, person: S.person || '', light: S.light || {}, sound: S.sound !== false, love: S.love ?? .55, seen: S.seen || 0, visits: (S.visits || 0) + 1 }, cat, rig, mind; const cats = {}, log = [];
   const save = () => { store.set(state); }; hot?.snapshot(() => ({ ...state, draft: $('say').value })); if (S.draft) $('say').value = S.draft;
 
   /* thoughts */
@@ -31,21 +31,24 @@ async function main(S) {
 
   let density = 1; const strands = +Q.get('n') || (small ? 95000 : 170000);
   async function useCat(k) {
-    if (!cats[k]) { const c = buildKitten(k, { strands }); c.rig = new Rig(c); c.mind = new Mind(c.rig, voice, toy, camera, t => { if (bubbleT <= 0 && !thinking) think(t); }); c.mind.onstart = mark; cats[k] = c; }
-    const old = cat; if (old) scene.remove(old.group); cat = cats[k]; ({ rig, mind } = cat); if (old) { rig.pos.copy(old.rig.pos); rig.heading = rig.lastHeading = old.rig.heading; rig.t = { ...old.rig.t }; rig.snap(); mind.start('sit'); } else { rig.heading = rig.lastHeading = world.yaw + .35; rig.set({ ...rig.t }); mind.update(.016); rig.snap(); }
+    if (!cats[k]) { const c = buildKitten(k, { strands }); c.rig = new Rig(c); c.mind = new Mind(c.rig, voice, toy, camera, t => { if (bubbleT <= 0 && !thinking) think(t); }); c.mind.onstart = mark; c.mind.love = clamp(state.love, .4, 1); c.mind.onfed = n => { bubbleT = 0; TH(n % 5 === 0 ? 'full' : 'fed'); c.mind.thoughtT = 9; }; cats[k] = c; }
+    const old = cat; if (old) scene.remove(old.group); cat = cats[k]; ({ rig, mind } = cat); mind.toy = toy; if (old) { rig.pos.copy(old.rig.pos); rig.heading = rig.lastHeading = old.rig.heading; rig.t = { ...old.rig.t }; rig.snap(); mind.start('sit'); } else { rig.heading = rig.lastHeading = world.yaw + .35; rig.set({ ...rig.t }); mind.update(.016); rig.snap(); }
     scene.add(cat.group); mind.radius = world.radius; mind.blocks = world.blocks; cat.setDensity(density); state.cat = k; $('name').textContent = COATS[k].name; document.title = COATS[k].name; save();
   }
   
-  async function usePlace(id, first) { state.place = id; await world.load(id, p => first && progress(.35 + p * .6)); cam.yaw = world.yaw; if (mind) { mind.radius = world.radius; mind.blocks = world.blocks; for (const c of Object.values(cats)) { c.rig.pos.set(0, 0, 0); c.rig.heading = c.rig.lastHeading = world.yaw + .35; c.rig.snap(); } } save(); }
+  async function usePlace(id, first) { state.place = id; await world.load(id, p => first && progress(.35 + p * .6)); cam.yaw = world.yaw; if (mind) { mind.radius = world.radius; mind.blocks = world.blocks; toys.ball.radius = world.radius; toys.ball.blocks = world.blocks; if (playing) toy.show(true, V(0, 1.4, 2)); for (const c of Object.values(cats)) { c.rig.pos.set(0, 0, 0); c.rig.heading = c.rig.lastHeading = world.yaw + .35; c.rig.snap(); } } save(); }
 
   /* view */
   const cam = { yaw: world.yaw ?? .5, pitch: .08, dist: 7.4, tgt: V(0, .95, 0), y: .95, want: 0 }; let W = 1, H = 1, ratio = Math.min(devicePixelRatio || 1, small ? 2 : 2);
-  let off = 0; const wide = () => W >= 1000, shift = k => { const s = tab && !wide() ? $('sheet').offsetHeight * .5 : 0, want = Math.min(80, H * .08) + Math.min(s, H * .22); if (Math.abs(want - off) < .4 && k < 1) return; off += (want - off) * k; camera.setViewOffset(W, H, 0, off, W, H); camera.updateProjectionMatrix(); };
+  let off = 0; const wide = () => W >= 1000, shift = k => { const s = tab && !wide() ? $('sheet').offsetHeight * .5 : 0, want = Math.min(80, H * .08) + Math.min(s, H * .13); if (Math.abs(want - off) < .4 && k < 1) return; off += (want - off) * k; camera.setViewOffset(W, H, 0, off, W, H); camera.updateProjectionMatrix(); };
   let tab = null; const size = () => { W = innerWidth; H = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); camera.aspect = W / H; camera.fov = W < H ? 38 : 30; shift(1); }; addEventListener('resize', size);
+  let calm = 0, behind = 0; const still = matchMedia('(prefers-reduced-motion:reduce)').matches; // drift round when the kitten has turned its back for a while
+  const drift = dt => { calm += dt; const d = Math.atan2(Math.sin(cam.yaw - rig.heading), Math.cos(cam.yaw - rig.heading)); behind = Math.abs(d) > 1.9 ? behind + dt : Math.abs(d) < 1.15 ? 0 : behind; if (still || calm < 5 || behind < 2.2 || pts.size || (playing && playing !== 'ball')) { cam.spin = (cam.spin || 0) * Math.exp(-dt * 3); } else cam.spin = (cam.spin || 0) + (-Math.sign(d) * .42 - (cam.spin || 0)) * Math.min(1, dt * 1.2); cam.yaw += cam.spin * dt; };
   const place = dt => {
+    if (dt < 1) drift(dt);
     shift(1 - Math.exp(-dt * 6));
     const c = V(rig.w[B.spine2].x, clamp(rig.w[B.chest].y * .45 + .55, .65, 1.5), rig.w[B.spine2].z); c.lerp(rig.headPoint(0, .12, 0), clamp((6 - cam.dist) / 3, 0, 1)); if (toy.on) { c.lerp(V(toy.pos.x, clamp(toy.pos.y, .3, 2.4), toy.pos.z), .25); c.y += .15; }
-    cam.tgt.lerp(c, 1 - Math.exp(-dt * 2.6)); const d = cam.dist * (W < H ? 1.12 : 1.2), cp = Math.cos(cam.pitch); camera.position.set(cam.tgt.x + Math.sin(cam.yaw) * cp * d, Math.max(.22, cam.tgt.y + Math.sin(cam.pitch) * d), cam.tgt.z + Math.cos(cam.yaw) * cp * d); world.keepIn(camera.position, cam.tgt, dt > 1); camera.lookAt(cam.tgt); camera.updateMatrixWorld();
+    cam.tgt.lerp(c, 1 - Math.exp(-dt * 2.6)); const d = cam.dist * (W < H ? (tab ? 1.55 : 1.24) : 1.2) , cp = Math.cos(cam.pitch); camera.position.set(cam.tgt.x + Math.sin(cam.yaw) * cp * d, Math.max(.22, cam.tgt.y + Math.sin(cam.pitch) * d), cam.tgt.z + Math.cos(cam.yaw) * cp * d); world.keepIn(camera.position, cam.tgt, dt > 1); camera.lookAt(cam.tgt); camera.updateMatrixWorld();
   };
 
   /* touch: stroke the kitten, steer the wand, or look around */
@@ -53,29 +56,48 @@ async function main(S) {
   const sph = new THREE.Sphere(), aim = e => { ptr.set(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2); ray.setFromCamera(ptr, camera); };
   const onCat = e => { aim(e); let best = null, bd = 1e9; for (const [n, r, x = 0, y = 0, z = 0] of balls) { sph.set(V(x, y, z).applyQuaternion(rig.q[B[n]]).add(rig.w[B[n]]), r); const p = ray.ray.intersectSphere(sph, V()); if (p) { const d = p.distanceTo(camera.position); if (d < bd) { bd = d; best = { p, n }; } } } return best; };
   let mode = null, pinch = 0, petSpeed = 0, lastPet = null, strokes = 0, toyMoved = 0;
-  const steer = e => { aim(e); const f = camera.getWorldDirection(V()); f.y = 0; f.normalize(); const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(f, V(rig.pos.x, 0, rig.pos.z).addScaledVector(f, -.95)), p = ray.ray.intersectPlane(pl, V()); if (!p) return; if (p.y < .1) { const g = ray.ray.intersectPlane(new THREE.Plane(V(0, 1, 0), -.1), V()); if (g) p.copy(g); } const l = Math.hypot(p.x, p.z), R = world.radius + 1.2; if (l > R) { p.x *= R / l; p.z *= R / l; } p.y = clamp(p.y, .1, 3.4); toy.aim.set(p.x, p.y + toy.seg * (toy.N - 1), p.z); toyMoved = 99; };
+  const steer = e => { aim(e); const f = camera.getWorldDirection(V()); f.y = 0; f.normalize(); const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(f, V(rig.pos.x, 0, rig.pos.z).addScaledVector(f, -.95)), p = ray.ray.intersectPlane(pl, V()); if (!p) return; const y0 = toy.R || .1; if (p.y < y0) { const g = ray.ray.intersectPlane(new THREE.Plane(V(0, 1, 0), -y0), V()); if (g) p.copy(g); } const l = Math.hypot(p.x, p.z), R = world.radius + 1.2; if (l > R) { p.x *= R / l; p.z *= R / l; } p.y = clamp(p.y, y0, 3.4); toy.aim.set(p.x, p.y + toy.seg * (toy.N - 1), p.z); toyMoved = 99; };
+  // where a finger lands on the floor, if the kitten could walk there
+  const floorAt = e => { aim(e); const g = ray.ray.intersectPlane(new THREE.Plane(V(0, 1, 0), 0), V()); return g && Math.hypot(g.x, g.z) < world.radius + .6 ? g : null; }; let down = null;
   canvas.addEventListener('pointerdown', e => {
+    down = { x: e.clientX, y: e.clientY, t: performance.now(), on: null };
     voice.wake(); $('say').blur(); pts.set(e.pointerId, e); try { canvas.setPointerCapture(e.pointerId); } catch {} if (pts.size === 2) { mode = 'pinch'; endPet(); const [a, b] = [...pts.values()]; pinch = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); return; }
-    if (toy.on && e.button === 0) { mode = 'toy'; steer(e); return; } const h = e.button === 0 && onCat(e); if (h) { mode = 'pet'; pet(h, e); } else { mode = 'look'; if (!$('sheet').hidden) openTab(null); }
+    if (toy.on && e.button === 0) { mode = 'toy'; if (playing === 'ball') { toy.held = true; toy.pos.copy(ray.ray.at(2.4, V())); } steer(e); return; } const h = e.button === 0 && onCat(e); if (h) { mode = 'pet'; down.on = h.n; pet(h, e); } else { mode = 'look'; if (!$('sheet').hidden) openTab(null); }
   });
   canvas.addEventListener('pointermove', e => {
-    const o = pts.get(e.pointerId); if (!o) { if (toy.on) steer(e); else canvas.classList.toggle('pet', !!onCat(e)); return; } const dx = e.clientX - o.clientX, dy = e.clientY - o.clientY; pts.set(e.pointerId, e);
+    const o = pts.get(e.pointerId); if (!o) { if (toy.on) { if (playing !== 'ball') steer(e); } else { aim(e); mind.cursor = ray.ray.at(camera.position.distanceTo(rig.w[B.head]) * .55, V()); if (Math.random() < .06) mind.cursorT = 1.6 + Math.random() * 2; } if (!toy.on) canvas.classList.toggle('pet', !!onCat(e)); return; } const dx = e.clientX - o.clientX, dy = e.clientY - o.clientY; pts.set(e.pointerId, e);
     if (mode === 'pinch' && pts.size > 1) { const [a, b] = [...pts.values()], q = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); cam.dist = clamp(cam.dist * pinch / q, 2.4, 13); pinch = q; turn(dx * .5, dy * .5); } else if (mode === 'toy') steer(e); else if (mode === 'pet') { const h = onCat(e); h ? pet(h, e) : endPet(true); } else if (mode === 'look') turn(dx, dy);
   });
-  const turn = (dx, dy) => { cam.yaw -= dx * .0065; cam.pitch = clamp(cam.pitch + dy * .005, -.08, 1.25); }, up = e => { pts.delete(e.pointerId); if (!pts.size) { endPet(); mode = null; } else mode = 'look'; };
+  const turn = (dx, dy) => { calm = 0; cam.yaw -= dx * .0065; cam.pitch = clamp(cam.pitch + dy * .005, -.08, 1.25); }, up = e => {
+    const tap = down && e.type === 'pointerup' && pts.size === 1 && performance.now() - down.t < 320 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 9;
+    if (mode === 'toy' && playing === 'ball') { let g = floorAt(e); if (!g) { g = ray.ray.direction.clone().setY(0).setLength(world.radius * .8); } toy.toss(g); voice.tap(false); }
+    else if (tap && mode === 'pet' && down.on === 'head' && strokes < 5) { endPet(); if (mind.a.name === 'sleep') mind.ask('yawn'); else if (!mind.a.def.move) mind.start('boop'); voice.trill(); mind.love = Math.min(1, mind.love + .02); bubbleT = 0; TH('boop'); mind.thoughtT = 8; }
+    else if (tap && mode === 'look' && e.button === 0) { const g = floorAt(e); if (g) { ripple(g); mind.ask(g.distanceTo(rig.pos) > 2 ? 'trot' : 'walk', { to: g }); } }
+    pts.delete(e.pointerId); if (!pts.size) { endPet(); mode = null; } else mode = 'look'; };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('contextmenu', e => e.preventDefault()); canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * .0012), 2.4, 13); }, { passive: false });
   function pet(h) { const U = cat.uniforms; if (lastPet) { const d = h.p.clone().sub(lastPet); if (d.length() > .004) { U.uStroke.value.lerp(d.normalize(), .4); strokes++; } } lastPet = h.p; U.uTouch.value.set(h.p.x, h.p.y, h.p.z, U.uTouch.value.w); mind.petting = true; mind.petAt = h.p; petSpeed = 1; if (strokes === 14) { bubbleT = 0; TH('pet'); if (mind.a.name === 'sleep') mind.ask('stretch'); else if (mind.love > .75 && ['lie', 'loaf'].includes(mind.a.name)) mind.ask('roll', { dur: 8 }); } $('hint').hidden = true; }
   function endPet(soft) { lastPet = null; if (mind) mind.petting = false; petSpeed = 0; if (!soft) strokes = 0; }
 
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb3a7, transparent: true, opacity: 0, depthWrite: false })); ring.position.y = -9; ring.renderOrder = 4; scene.add(ring); let ringT = 9; const ripple = g => { ring.position.set(g.x, .16, g.z); ringT = 0; };
+
+  /* toys */
+  function usePlay(k) {
+    toy.show(false); playing = k === playing ? '' : k || ''; if (playing) toy = toys[playing]; for (const c of Object.values(cats)) c.mind.toy = toy; toyMoved = 0; $('play').classList.toggle('on', !!playing); canvas.classList.toggle('toy', playing === 'feather' || playing === 'treat'); if (!playing) { hint(''); return; }
+    toy.show(true, playing === 'feather' ? rig.local(.9, 2.4, 1.5) : playing === 'ball' ? camera.position.clone().lerp(rig.pos, .35).setY(1.8) : rig.local(0, 1.6, 3)); if (playing === 'ball') toy.toss(rig.local(.8, 0, 2));
+    hint({ feather: small ? 'Drag the feather around. Two fingers to look around.' : 'Move the mouse to wave the feather', ball: small ? 'Tap or drag to throw the yarn' : 'Click where you want to throw the yarn', treat: small ? 'Drag the treat. Hold it low to feed, high to make the kitten stand.' : 'Hold the treat low to feed, high to make the kitten stand' }[playing]);
+    if (['sleep', 'roll'].includes(mind.a.name)) mind.ask('stand', { dur: .3 }); bubbleT = 0; TH({ feather: 'toy' }[playing] || playing);
+  }
+
   /* panels */
   const TRICKS = ['come', 'walk', 'hop', 'sit', 'lie', 'loaf', 'roll', 'stretch', 'groom', 'washside', 'scratch', 'shake', 'yawn', 'meow', 'knead', 'pounce', 'swat', 'beg', 'arch', 'chase', 'nuzzle', 'sniff', 'sleep'];
   const label = k => k === 'come' ? 'Come here' : ACTIONS[k].label, act = k => { if (k === 'come') mind.come(); else mind.ask(k); bubbleT = Math.min(bubbleT, .1); mind.thoughtT = .7; };
-  const DOING = { stand: 'Looking around', sit: 'Sitting', lie: 'Lying down', loaf: 'Being a loaf', sleep: 'Fast asleep', walk: 'Exploring', trot: 'Coming to you', hop: 'Zoomies', stalk: 'Stalking', swatturn: 'On the hunt', pounce: 'Pouncing', swat: 'Swatting', groom: 'Washing', washside: 'Washing', knead: 'Making biscuits', nuzzle: 'Bumping heads', beg: 'Standing tall', arch: 'Being enormous', chase: 'Chasing a tail', meow: 'Talking', sniff: 'Sniffing', roll: 'Showing belly', scratch: 'Scratching', shake: 'Shaking off', yawn: 'Yawning', stretch: 'Stretching' };
+  const DOING = { stand: 'Looking around', sit: 'Sitting', lie: 'Lying down', loaf: 'Being a loaf', sleep: 'Fast asleep', walk: 'Exploring', trot: 'Coming to you', hop: 'Zoomies', stalk: 'Stalking', swatturn: 'On the hunt', pounce: 'Pouncing', swat: 'Swatting', groom: 'Washing', washside: 'Washing', knead: 'Making biscuits', nuzzle: 'Bumping heads', beg: 'Standing tall', arch: 'Being enormous', chase: 'Chasing a tail', meow: 'Talking', eat: 'Eating', boop: 'Booped', sniff: 'Sniffing', roll: 'Showing belly', scratch: 'Scratching', shake: 'Shaking off', yawn: 'Yawning', stretch: 'Stretching' };
   function mark(n) { $('mood').textContent = DOING[n] || ''; document.querySelectorAll('.tricks button').forEach(b => b.classList.toggle('on', b.dataset.k === n)); }
   const el = (t, o = {}, ...c) => { const e = document.createElement(t); for (const k in o) k === 'on' ? e.classList.toggle('on', o.on) : k.startsWith('data') || k.startsWith('aria') || k === 'role' || k === 'style' ? e.setAttribute(k, o[k]) : e[k] = o[k]; e.append(...c); return e; };
   function openTab(n) {
     tab = tab === n ? null : n; const s = $('sheet'); s.hidden = !tab; if (tab) $('hint').hidden = true; s.replaceChildren(); document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-expanded', b.dataset.tab === tab)); if (!tab) return;
     if (tab === 'acts') { const g = el('div', { className: 'tricks' }); TRICKS.forEach(k => g.append(el('button', { 'data-k': k, textContent: label(k), on: mind.a.name === k, onclick: () => { voice.wake(); act(k); } }))); s.append(g); const f = el("button", { className: "switch", role: "switch", "aria-checked": mind.auto }, "Does things on its own", el("i")); f.onclick = () => { const v = !mind.auto; for (const c of Object.values(cats)) c.mind.auto = v; f.setAttribute('aria-checked', v); }; s.append(f); }
+    if (tab === 'play') { const g = el('div', { className: 'toys' }); for (const [k, n, d] of [['feather', 'Feather wand', 'M4 20L15 5M15 5c4 1 4 5 2.5 8M17.5 13c-2.5 1.5-2.5 4.5-.5 6.5 2-1.5 2.5-4.5.5-6.5z'], ['ball', 'Ball of yarn', 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM5 9c5-1 10 2 13 7M7 6c5 0 10 3 12.500 8M4.500 13c4-.5 8 2 10 6M20 20c-2 1.500-4 1-5-1'], ['treat', 'Fish treat', 'M21 12c-3 5-9 5.500-13 1L3 16.500v-9L8 11c4-4.500 10-4 13 1zM16.500 10.500v.1']]) { const b = el('button', { on: playing === k, onclick: () => { voice.wake(); openTab(null); usePlay(k); } }); b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${d}"/></svg><span>${playing === k ? 'Put away' : n}</span>`; g.append(b); } s.append(g, el('p', { className: 'tip', textContent: 'With no toy out, tap the floor to call the kitten there, or tap its nose.' })); }
     if (tab === 'cats') { const g = el('div', { className: 'cards two' }); for (const k in COATS) g.append(el('button', { on: state.cat === k, style: `background-image:url(assets/${k}.webp)`, onclick: async e => { if (state.cat === k) return; const n = e.currentTarget.firstChild; n.textContent = 'Coming…'; await rest(40); await useCat(k); TH('swap'); voice.trill(); tab = null; openTab('cats'); } }, el('span', { textContent: COATS[k].name }))); s.append(g); }
     if (tab === 'places') { const g = el('div', { className: 'cards' }); for (const p of PLACES) g.append(el('button', { on: state.place === p.id, style: `background-image:url(assets/${p.id}.webp)`, onclick: async e => { if (state.place === p.id) return; e.currentTarget.firstChild.textContent = 'Going…'; await rest(40); await usePlace(p.id); state.light = {}; TH('place'); tab = null; openTab('places'); } }, el('span', { textContent: p.name }))); s.append(g); }
     if (tab === 'light') {
@@ -86,7 +108,9 @@ async function main(S) {
     }
   }
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { voice.wake(); openTab(b.dataset.tab); });
-  $('wand').onclick = () => { voice.wake(); const v = !toy.on; toy.show(v, rig.local(.9, 2.4, 1.5)); toyMoved = 0; $('wand').setAttribute('aria-pressed', v); canvas.classList.toggle('toy', v); openTab(null); hint(v ? (small ? 'Drag the feather around. Two fingers to look around.' : 'Move the mouse to wave the feather') : ''); if (v) { if (['sleep', 'roll'].includes(mind.a.name)) mind.ask('stand', { dur: .3 }); bubbleT = 0; TH('toy'); } };
+  $('photo').onclick = () => { voice.wake(); draw(); const c = document.createElement('canvas'), q = canvas.width / canvas.height, w = Math.min(canvas.width, 1800), h = Math.round(w / q), m = Math.round(Math.min(w, h) * .045), x = c.getContext('2d'); c.width = w + m * 2; c.height = h + m * 4.2; x.fillStyle = '#fffaf6'; x.fillRect(0, 0, c.width, c.height); x.drawImage(canvas, m, m, w, h); x.fillStyle = '#3a2a2c'; x.textBaseline = 'middle'; x.font = `500 ${Math.round(m * 1.35)}px Fredoka, system-ui, sans-serif`; x.fillText(COATS[state.cat].name, m * 1.2, h + m * 2.65); x.font = `500 ${Math.round(m * .7)}px Figtree, system-ui, sans-serif`; x.textAlign = 'right'; x.fillText(new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }), w + m * .8, h + m * 2.65);
+    const u = c.toDataURL('image/jpeg', .92); $('shotImg').src = u; $('shotSave').href = u; $('shotSave').download = COATS[state.cat].name.toLowerCase() + '.jpg'; $('shot').showModal(); voice.shutter(); };
+  $('shotClose').onclick = () => $('shot').close(); $('shot').onclick = e => { if (e.target === $('shot')) $('shot').close(); };
   $('sound').onclick = () => { voice.wake(); state.sound = !state.sound; voice.mute(!state.sound); $('sound').setAttribute('aria-pressed', state.sound); save(); }; voice.on = state.sound; $('sound').setAttribute('aria-pressed', state.sound);
   let hintT = 0; const hint = t => { $('hint').textContent = t; $('hint').hidden = !t; hintT = 6; };
 
@@ -110,22 +134,26 @@ async function main(S) {
 
   /* go */
   size(); progress(.12); await rest(30); await usePlace(state.place, true); if (Object.keys(state.light).length) world.setLight(state.light); cam.yaw = world.yaw; progress(.85, 'Fluffing the fur'); await rest(30); await useCat(state.cat); place(9); progress(1);
-  let prev = performance.now(), slow = 0, frames = 0, acc = 0, T = 0; const head = V();
+  let saveT = 0, prev = performance.now(), slow = 0, frames = 0, acc = 0, T = 0; const head = V();
   function step(dt) {
     T += dt; mind.bright = world.bright; mind.update(dt); rig.update(dt); rig.solve(camera); voice.tick(mind.purring, rig.breath);
-    if (toy.on && toyMoved < 1) { const t = T * 1.5, p = rig.local(Math.sin(t) * .8, 2.35 + Math.sin(t * 1.7) * .3, 1.35 + Math.cos(t * .8) * .2); toy.aim.copy(p); }
-    place(dt); toy.update(dt, camera); world.update(dt, T, camera, rig);
+    if (toy.on && toyMoved < 1 && playing === 'treat') toy.aim.lerp(rig.local(0, 1.45, 2.1), dt * 2); if ((ringT += dt) < .7) { const k = ringT / .7; ring.scale.setScalar(.15 + .5 * k); ring.material.opacity = (1 - k) * .8; } else ring.material.opacity = 0;
+    if (toy.on && toyMoved < 1 && playing === 'feather') { const t = T * 1.5, p = rig.local(Math.sin(t) * .8, 2.35 + Math.sin(t * 1.7) * .3, 1.35 + Math.cos(t * .8) * .2); toy.aim.copy(p); }
+    place(dt); toy.update(dt, camera, rig); if ((saveT += dt) > 15) { saveT = 0; state.love = mind.love; state.seen = Date.now(); save(); } world.update(dt, T, camera, rig);
     const U = cat.uniforms, tw = U.uTouch.value; tw.w += ((mode === 'pet' && petSpeed ? .46 : 0) - tw.w) * Math.min(1, dt * 7); U.uPix.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (H * ratio); U.uWind.value.copy(world.wind);
     if (mind.purring > .15) { const q = Math.sin(T * 160) * .0035 * mind.purring; rig.w[B.chest].y += q; } $('wave').classList.toggle('on', mind.purring > .2);
     if ((bubbleT -= dt) < 0) $('bubble').classList.remove('show'); if (hintT > 0 && (hintT -= dt) <= 0) $('hint').hidden = true;
-    head.copy(rig.w[B.head]); head.y += .82; const far = camera.position.distanceTo(head); head.project(camera); const b = $('bubble'), bw = b.offsetWidth, bh = b.offsetHeight, hx = (head.x * .5 + .5) * W, hy = (.5 - head.y * .5) * H, right = hx > W * .56; let x = right ? hx - bw * .82 : hx - bw * .18, y = hy - bh - 48; { const low = 22 - y, k = clamp(low / 40, 0, 1), s = H / (2 * Math.tan(camera.fov * Math.PI / 360) * far); if (k > 0) { x += (right ? hx - .95 * s - bw - x : hx + .95 * s - x) * k; y = Math.max(y, 22); } } x = clamp(x, 12, W - bw - 12); y = clamp(y, W < 700 ? 84 : 22, H - bh - 200); b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; b.style.setProperty('--tail', clamp((hx - x) / bw * 100, 12, 86) + '%'); b.classList.toggle('right', right);
+    head.copy(rig.w[B.head]); head.y += .82; const far = camera.position.distanceTo(head); head.project(camera); const b = $('bubble'), bw = b.offsetWidth, bh = b.offsetHeight, hx = (head.x * .5 + .5) * W, hy = (.5 - head.y * .5) * H, right = hx > W * .56; let x = right ? hx - bw * .82 : hx - bw * .18, y = hy - bh - 48; { const low = 22 - y, k = clamp(low / 40, 0, 1), s = H / (2 * Math.tan(camera.fov * Math.PI / 360) * far); if (k > 0) { x += (right ? hx - .95 * s - bw - x : hx + .95 * s - x) * k; y = Math.max(y, 22); } } x = clamp(x, 12, W - bw - 12 - (y < 62 ? 54 : 0)); y = clamp(y, W < 700 ? 84 : 22, H - bh - 200); b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; b.style.setProperty('--tail', clamp((hx - x) / bw * 100, 12, 86) + '%'); b.classList.toggle('right', right);
   }
   const draw = () => { lens.m.uniforms.tint.value.copy(world.gradeV); lens.render(scene, camera, camera.position.distanceTo(rig.w[B.head]) * .75 + camera.position.distanceTo(rig.w[B.spine2]) * .25); };
   function frame(now) {
     const real = (now - prev) / 1000, dt = Math.min(.05, real); prev = now; if (dt > 0 && !paused) { step(dt); draw(); } requestAnimationFrame(frame);
     frames++; acc += real; if (acc > 1.6 && !Q.has('fixed')) { const fps = frames / acc; frames = acc = 0; if (document.hidden) return; if (fps < 34) { slow++; if (density > .36) { density = Math.max(.35, density * (fps < 18 ? .5 : .75)); cat.setDensity(density); } else if (ratio > 1) { ratio = Math.max(1, ratio - .35); size(); } world.lower(fps); if (slow > 1) lens.quality(slow > 3 ? 0 : 16); } }
   }
-  let paused = false; window.kitten = { state, world, toy, cam, voice, scene, camera, renderer, step, get mind() { return mind; }, get rig() { return rig; }, get cat() { return cat; }, useCat, usePlace, think, hear, render: draw, lens, pause: v => paused = v, ACTIONS };
+  let paused = false; window.kitten = { state, world, cam, voice, scene, camera, renderer, step, get mind() { return mind; }, get rig() { return rig; }, get cat() { return cat; }, get toy() { return toy; }, useCat, usePlace, usePlay, toys, think, hear, render: draw, lens, pause: v => paused = v, ACTIONS };
+  // find out what this device can draw before the curtain lifts, so the first moments are smooth
+  if (!Q.has('fixed')) { const gl = renderer.getContext(), px = new Uint8Array(4), time = () => { draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t = performance.now(); for (let i = 0; i < 2; i++) { step(.016); draw(); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return (performance.now() - t) / 2; };
+    for (const ease of [() => { density = .72; cat.setDensity(density); }, () => { ratio = Math.max(1, ratio * .8); size(); lens.quality(16); }, () => { density = .5; cat.setDensity(density); world.lower(20); }, () => { ratio = Math.min(ratio, 1.1); size(); }, () => { density = .35; cat.setDensity(density); world.lower(20); lens.quality(0); }]) { if (time() < 19) break; ease(); await rest(0); } prev = performance.now(); }
   requestAnimationFrame(frame); $('veil').classList.add('out'); setTimeout(() => $('veil')?.remove(), 1000);
-  setTimeout(() => { think(state.person ? `${state.person}! You came back!` : pick(THOUGHTS.greet), 5); hint(small ? 'Stroke the kitten with a finger, or say hello' : 'Drag on the kitten to stroke it, or say hello'); }, 900);
+  setTimeout(() => { const days = state.seen ? Math.floor((Date.now() - state.seen) / 864e5) : 0, P = state.person ? state.person + '! ' : ''; think(days > 1 ? `${P}You were gone ${days} days. I counted. On paws.` : P ? P + 'You came back!' : state.visits > 2 ? 'You again! I kept your spot warm.' : pick(THOUGHTS.greet), 5); state.seen = Date.now(); save(); if (!playing) hint(small ? 'Stroke the kitten with a finger, or say hello' : 'Drag on the kitten to stroke it, or say hello'); }, 900);
 }

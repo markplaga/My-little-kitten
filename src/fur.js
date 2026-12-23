@@ -18,20 +18,25 @@ void RE_Direct_Hair(const in IncidentLight L, const in vec3 P, const in vec3 N, 
 #define RE_Direct RE_Direct_Hair
 `;
 
-export function furMaterial(U) {
+export function furMaterial(U, lid) { // lid: { uS, uOpen, uR } for the short fur on an eyelid, which slides with it
   const m = new THREE.MeshStandardMaterial({ roughness: .9, metalness: 0, side: THREE.DoubleSide });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U);
+    Object.assign(s.uniforms, U, lid);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+      ${lid ? 'uniform mat4 uS; uniform float uOpen, uR;' : ''}
       attribute vec3 aRoot; attribute vec4 aN; attribute vec4 aD; attribute vec4 aP; attribute vec4 aC;
       uniform float uTime, uPix, uWide, uSwell; uniform vec4 uTouch; uniform vec3 uStroke, uWind;
       varying vec3 vT; varying float vTip; varying float vK; varying vec3 vC; varying float vR;`)
       .replace('#include <beginnormal_vertex>', `
         float t = position.y, kd = aN.w * 3.175; vK = kd; vR = aP.y; vTip = t; vC = aC.rgb * aC.rgb;
-        #include <skinbase_vertex>
+        ${lid ? `float la = aRoot.x, up = aRoot.y, lt = aRoot.z, arc = max(0., 1. - la*la);
+        float edg = up > 0. ? mix(-.20*arc, .93*sqrt(arc) - .02, uOpen) : mix(-.22*arc, -.86*pow(arc + 1e-5, .55), uOpen);
+        float el = mix(edg, up * 1.45, pow(lt, 1.2)), az = la * 1.16, rr = uR * (1.022 + .13 * smoothstep(.05, .5, lt) * (1. - smoothstep(.55, 1.2, lt)));
+        vec3 ln = vec3(sin(az)*cos(el), sin(el), cos(az)*cos(el));
+        vec3 Rt = (uS * vec4(ln * rr, 1.)).xyz, Nn = normalize(mat3(uS) * ln), Dd = normalize(mat3(uS) * (vec3(-sin(az)*sin(el), cos(el), -cos(az)*sin(el)) * up + aD.x * vec3(cos(az), 0., -sin(az))));` : `#include <skinbase_vertex>
         mat4 M = skinWeight.x*boneMatX + skinWeight.y*boneMatY + skinWeight.z*boneMatZ + skinWeight.w*boneMatW;
         M /= max(M[3][3], .001);
-        vec3 Rt = (M * vec4(aRoot, 1.)).xyz, Nn = normalize(mat3(M) * aN.xyz), Dd = normalize(mat3(M) * aD.xyz + 1e-4);
+        vec3 Rt = (M * vec4(aRoot, 1.)).xyz, Nn = normalize(mat3(M) * aN.xyz), Dd = normalize(mat3(M) * aD.xyz + 1e-4);`}
         float L = aP.x * (1. + uSwell), h1 = aP.y * 6.2832, h2 = aP.w * 6.2832;
         vec3 Bt = cross(Nn, Dd);
         Dd = normalize(Dd + Bt * sin(h1) * .17 + Nn * (aP.w - .4) * .34);
@@ -48,7 +53,7 @@ export function furMaterial(U) {
         float low = Pp.y - .012 - .02 * aP.y; if (low < 0.) { Pp.y -= low; Tn.y *= .2; }
         vec3 Vv = normalize(cameraPosition - Pp); float dst = distance(cameraPosition, Pp);
         vec3 Sd = normalize(cross(Tn, Vv) + 1e-5);
-        float wd = kd > .5 ? .0032 * (1. - t * .9) : .0066 * uWide * aP.z * (1. - pow(t, 1.6) * .93);
+        float wd = kd > .5 ? .0032 * (1. - t * .9) : .0056 * uWide * aP.z * (1. - pow(t, 1.6) * .93);
         wd = max(wd, dst * uPix * (kd > .5 ? .55 : .5) * (1. - t * .5));
         Pp += Sd * position.x * wd * .5;
         vT = normalize(mat3(viewMatrix) * Tn);
@@ -62,7 +67,7 @@ export function furMaterial(U) {
     s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>' + HAIR + 'varying vec3 vC; varying float vR;')
       .replace('#include <color_fragment>', `
         float ao = vK > .5 ? 1. : mix(.42, 1.06, smoothstep(0., .75, vTip)) * (.86 + .28 * vR);
-        diffuseColor.rgb = pow(vC, vec3(mix(1.22, .94, vTip))) * ao;`)
+        diffuseColor.rgb = pow(vC, vec3(mix(1.22, .94, vTip))) * ao * (1. - .22 * smoothstep(.62, .95, vTip) * step(vR, .38) * (1. - vK));`)
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal; float faceDirection = 1.;');
   };
   return m;
@@ -111,13 +116,13 @@ export function eyeMaterial([inner, outer]) {
       .replace('#include <color_fragment>', `
         vec3 E = normalize(vE), O = normalize(vO), rf = refract(-E, O, .72);
         vec2 q = O.xy + rf.xy / max(.25, -rf.z) * .20 * clamp(O.z, 0., 1.);          // the iris sits below the cornea
-        float r = length(q) / .93, an = atan(q.y, q.x);
+        float r = length(q) / 1.0, an = atan(q.y, q.x);
         float fb = vn(vec2(an * 22., r * 3.)) * .55 + vn(vec2(an * 60., r * 5. + 9.)) * .45;
         vec3 ir = mix(uIn, uOut, smoothstep(.38, .92, r + (fb - .5) * .25)) * (.42 + 1.05 * fb);
         ir += uIn * .5 * smoothstep(.62, .3, r) * fb;
         ir *= mix(1., .10, smoothstep(.84, 1.03, r)) * mix(.62, 1.15, smoothstep(.75, -.6, q.y));
         float pw = mix(.05, .66, uPupil), ph = mix(.64, .70, uPupil);
-        float pe = length(vec2(q.x / pw, q.y / ph)); pe = mix(max(abs(q.x) / (pw * sqrt(max(.0, 1. - pow(abs(q.y) / ph, 2.)) ) + 1e-3), abs(q.y) / ph), pe, .5);
+        float pn = mix(1.45, 2., smoothstep(0., .5, uPupil)), pe = pow(pow(abs(q.x) / pw, pn) + pow(abs(q.y) / ph, pn), 1. / pn);
         float aa = fwidth(pe) + .06; float pu = smoothstep(1. - aa, 1. + aa, pe);
         diffuseColor.rgb = mix(vec3(.004) + uGlow * vec3(.25, .8, .35), ir, pu);
         if (r > 1.08) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55, .48, .44), smoothstep(1.08, 1.2, r));
@@ -133,7 +138,7 @@ export function lidMaterial() {
   m.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;').replace('#include <color_fragment>', `#include <color_fragment>
-      float a = atan(vO.x, vO.z) * 90.; float n = fract(sin(floor(a + vO.y * 60.) * 12.98) * 43758.5); diffuseColor.rgb *= .72 + .4 * n;`)
+      float n = fract(sin(dot(floor(vO * 420.), vec3(12.9, 78.2, 37.7))) * 43758.5); diffuseColor.rgb *= .60 + .16 * n;`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
   };
   return m;
