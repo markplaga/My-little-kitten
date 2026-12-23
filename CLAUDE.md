@@ -9,3 +9,4 @@ Static files, no build step. `npm start` serves it, `npm test` checks it in a he
 - `?fixed` stops automatic quality changes, `?n=` sets the strand count, `window.kitten` is a handle for tests.
 - The page must work inside a claude.ai artifact: load nothing from other sites except Google Fonts.
 - Models and light data are packed as `.js` with `tools/pack.py`: the artifact host does not give `.glb` or `.bin` files to public visitors.
+- `src/gift.js`: the kitten as a present (box, ribbon, opening, bow it wears). Words come from `<script id="gift" type="application/json">` or `#gift&to=&from=&note=&cat=`. Never put a real person's gift words in this public repo.

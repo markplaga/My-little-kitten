@@ -5,7 +5,7 @@
 <title>Pocket kitten</title>
 <meta name="claude:search" content="A lifelike 3D pet kitten that keeps you company. Talk to it and it purrs, meows and thinks in thought bubbles; stroke its fur, wave a feather wand for it to swat, ask for two dozen tricks, switch between an orange tabby and a blue-eyed ragdoll, visit five places and change the light. A virtual pet, cat simulator or companion.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Figtree:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fredoka:wght@400;500;600&family=Figtree:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="assets/ginger.webp">
 <meta name="description" content="A lifelike 3D kitten to stroke, talk to and play with.">
@@ -18,12 +18,14 @@
 
 <header>
   <div id="who"><h1 id="name">Marmalade</h1><p><span id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span id="mood">Sitting</span></p></div>
-  <div id="top"><button id="photo" aria-label="Take a photo"><svg viewBox="0 0 24 24"><path d="M4 8h3.500l1.500-2.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg></button><claude-share></claude-share></div>
+  <div id="top"><button id="noteBtn" aria-label="Read the note" hidden><svg viewBox="0 0 24 24"><path d="M3.500 6h17v12.500h-17zM3.500 7l8.500 6.500L20.500 7"/></svg></button><button id="photo" aria-label="Take a photo"><svg viewBox="0 0 24 24"><path d="M4 8h3.500l1.500-2.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg></button><claude-share></claude-share></div>
 </header>
 
 <div id="bubble" role="status" aria-live="polite" hidden><span id="think"></span><i class="d1"></i><i class="d2"></i></div>
 <p id="hint" hidden></p>
 
+<button id="unwrap" hidden>Open your present</button>
+<dialog id="note" aria-label="A note for you"><div class="paper"><p id="noteTo"></p><p id="noteText"></p><p id="noteFrom"></p></div><button id="noteClose" autofocus>Meet your kitten</button><button id="rewrap">Wrap it up again</button></dialog>
 <dialog id="shot" aria-label="Your photo"><img id="shotImg" alt="The photo you just took"><div><a id="shotSave">Save photo</a><button id="shotClose">Close</button></div></dialog>
 
 <footer>

@@ -19,6 +19,16 @@ A lifelike 3D kitten that keeps you company, in the browser. Stroke it, talk to 
 
 It remembers you between visits, on your own device.
 
+## Give one as a present
+
+Add this to the address, and the kitten arrives in a white box tied with a red velvet ribbon, with a note:
+
+```
+#gift&to=Ann&from=Bo&note=Merry%20Christmas!&cat=ginger
+```
+
+Use `cat=ragdoll` for the blue-eyed one. The words stay in the link and are not sent to the server.
+
 ## Run it
 
 ```
