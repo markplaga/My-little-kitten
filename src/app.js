@@ -33,7 +33,7 @@ async function main(S) {
   const think = (t, hold) => { thinking = false; $('think').textContent = t; $('bubble').hidden = false; $('bubble').offsetWidth; $('bubble').classList.add('show'); bubbleT = hold ?? 3.2 + t.length * .055; };
   const TH = k => think(pick(THOUGHTS[k]));
 
-  let density = 1; const strands = +Q.get('n') || (small ? 95000 : 170000);
+  let density = 1; const strands = +Q.get('n') || (small ? 105000 : 210000);
   async function useCat(k) {
     if (!cats[k]) { const c = buildKitten(k, { strands }); c.rig = new Rig(c); c.mind = new Mind(c.rig, voice, toy, camera, t => { if (bubbleT <= 0 && !thinking) think(t); }); c.mind.onstart = mark; c.mind.love = clamp(state.love, .4, 1); c.mind.onfed = n => { bubbleT = 0; TH(n % 5 === 0 ? 'full' : 'fed'); c.mind.thoughtT = 9; }; cats[k] = c; }
     const old = cat; if (old) scene.remove(old.group); cat = cats[k]; ({ rig, mind } = cat); mind.toy = toy; if (old) { rig.pos.copy(old.rig.pos); rig.heading = rig.lastHeading = old.rig.heading; rig.t = { ...old.rig.t }; rig.snap(); mind.start('sit'); } else { mind.bed = world.bed; settle(cat); rig.set({ ...rig.t }); mind.update(.016); rig.snap(); }

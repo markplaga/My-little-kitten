@@ -1,4 +1,4 @@
-// Builds a kitten: one skinned skin mesh, up to 170,000 strands of fur, eyes with lids, whiskers, tongue and teeth.
+// Builds a kitten: one skinned skin mesh, up to 210,000 strands of fur, eyes with lids, whiskers, tongue and teeth.
 import * as THREE from 'three';
 import { JOINTS, BONES, B, TAIL_END, JAW_OPEN } from './skeleton.js';
 import { ell, cone, dist, smin, mesh } from './sdf.js';
@@ -11,6 +11,11 @@ const mix = (a, b, t) => a + (b - a) * t;
 const mix3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const hash = (x, y, z) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+const LK = .085; function lock(x, y, z) { // the nearest of a set of scattered points: the middle of a lock of fur
+  const a = Math.floor(x / LK - .5), b = Math.floor(y / LK - .5), c = Math.floor(z / LK - .5); let m = 9, r = null;
+  for (let i = a; i < a + 2; i++) for (let j = b; j < b + 2; j++) for (let k = c; k < c + 2; k++) { const X = (i + hash(i, j, k)) * LK, Y = (j + hash(i + 71, j, k)) * LK, Z = (k + hash(i, j + 71, k)) * LK, d = (X - x) ** 2 + (Y - y) ** 2 + (Z - z) ** 2; if (d < m) { m = d; r = [X, Y, Z]; } }
+  return r;
+}
 function noise(x, y, z) {
   const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); x -= i; y -= j; z -= k;
   x = x * x * (3 - 2 * x); y = y * y * (3 - 2 * y); z = z * z * (3 - 2 * z);
@@ -19,7 +24,7 @@ function noise(x, y, z) {
 }
 const lin = c => c.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
 
-export const EYE = { x: .166, y: 1.672, z: 1.300, r: .118 };
+export const EYE = { x: .160, y: 1.668, z: 1.300, r: .104 };
 
 /* ---------- shape ---------- */
 function solid(o) {
@@ -28,7 +33,7 @@ function solid(o) {
   g(.16,
     ell('pelvis', [0, 1.07, -.66], [.29, .31, .32]), ell('spine1', [0, 1.05, -.32], [.32, .33, .38]),
     ell('spine2', [0, 1.03, .05], [.33, .35, .40]), ell('chest', [0, 1.05, .40], [.29, .35, .33]),
-    cone('neck', [0, 1.20, .48], [0, 1.46, .86], .28, .25));
+    cone('neck', [0, 1.20, .48], [0, 1.47, .88], .295, .25));
   g(.10,
     ell('head', [0, 1.70, 1.05], [.375 * f, .345, .37]),
     ell('head', [.185, 1.555, 1.13], [.19 * f, .17, .21]), ell('head', [-.185, 1.555, 1.13], [.19 * f, .17, .21]),
@@ -36,7 +41,7 @@ function solid(o) {
     cone('head', [0, 1.72, 1.34], [0, 1.595, 1.475], .066, .056),
     ell('head', [.066, 1.525, 1.445], [.088, .070, .088], { kk: .022 }), ell('head', [-.066, 1.525, 1.445], [.088, .070, .088], { kk: .022 }));
   const jr = (y, z) => { const c = cos(JAW_OPEN), s = sin(JAW_OPEN), J = JOINTS.jaw; y -= J[1]; z -= J[2]; return [0, J[1] + c * y - s * z, J[2] + s * y + c * z]; };
-  g(.05, cone('jaw', jr(1.45, 1.17), jr(1.445, 1.375), .125, .062), ell('jaw', jr(1.445, 1.415), [.075, .046, .07], { rx: JAW_OPEN }));
+  g(.05, cone('jaw', jr(1.45, 1.17), jr(1.450, 1.360), .130, .060), ell('jaw', jr(1.448, 1.392), [.066, .044, .064], { rx: JAW_OPEN }));
   for (const [s, k] of [['L', 1], ['R', -1]]) {
     const p = [];
     p.push(cone('hum' + s, [.165 * k, 1.08, .45], [.215 * k, .68, .37], .18, .125), cone('rad' + s, [.22 * k, .67, .365], [.205 * k, .26, .465], .120, .088),
@@ -87,41 +92,41 @@ function fur(bone, p, n, o) { // [length, lie direction]
     const r = hypot(x, y - NOSE[1], z - NOSE[2]);
     let L = mix(.022, .055, ss(.10, .30, r)); L = mix(L, .11 * F, ss(.32, .5, r));
     L += .10 * F * ss(.22, .34, abs(x)) * ss(1.75, 1.55, y);
-    if (bone === 'jaw') L = mix(.032, .075 * F, ss(1.40, 1.2, z)); else L *= mix(1, .55, ss(1.50, 1.42, y) * ss(.24, .14, abs(x)));
-    const e = hypot(abs(x) - EYE.x, y - EYE.y, z - EYE.z); L *= mix(.45, 1, ss(.14, .24, e));
+    if (bone === 'jaw') L = mix(.045, .11 * F, ss(1.42, 1.2, z)); else L *= mix(1, .55, ss(1.50, 1.42, y) * ss(.24, .14, abs(x)));
+    const e = hypot(abs(x) - EYE.x, y - EYE.y, z - EYE.z); L *= mix(.55, 1, ss(.12, .22, e));
     return [L, [x * 1.1, y - NOSE[1] + (bone === 'jaw' ? -.2 : 0), z - NOSE[2] - .02]];
   }
-  if (bone === 'neck') return [.23 * F, [0, -.6, y < 1.25 ? -.1 : -.8]];
+  if (bone === 'neck') { const fr = ss(-.35, .45, n[2] - n[1] * .4); return [mix(.19, .25, fr) * F, [n[0] * .75 * fr, mix(-.45, -.62, fr), mix(-1, .12, fr)]]; }
   if (bone[0] === 't' && bone[1] === 'a') return [mix(.15, .24, clamp((-z - .9) / .7)) * F * o.tail, [n[0] * .35, n[1] * .35, -1]];
   const s = bone.slice(0, 3);
   if (s === 'hum') return [.15 * F, [0, -1, -.2]];
-  if (s === 'rad') return [mix(.055, .11 * F, ss(.35, .65, y)), [0, -1, -.1]];
+  if (s === 'rad') return [mix(.060, .14 * F, ss(.30, .65, y)), [0, -1, -.1]];
   if (s === 'paw' || s === 'toe') return [y < .05 && n[1] < -.4 ? .012 : .035, [0, -.5, .8]];
   if (s === 'met') return [.05, [0, -1, .3]];
   if (s === 'fem') return [.18 * F, [0, -.8, -.6]];
   if (s === 'tib') return [mix(.06, .13 * F, ss(.45, .65, y)), [0, -1, -.3]];
   const belly = ss(-.2, -.8, n[1]), front = ss(.45, .7, z) * ss(1.3, 1.1, y);
-  return [(.205 + .05 * belly + .06 * front * ss(.8, 1, y)) * F, [n[0] * .1, mix(-.35, -.6, front), mix(-1, -.1, front)]];
+  return [(.23 + .05 * belly + .06 * front * ss(.8, 1, y)) * F, [mix(n[0] * .1, x * 2.6, front), mix(-.35, -.62, front), mix(-1, .05, front)]];
 }
 
 const C = {
   ginger: {
-    name: 'Marmalade', kind: 'an orange tabby with white socks and amber-green eyes', stripe: 1, socks: 1, ear: .25, tuft: [.96, .88, .78], lip: [.42, .20, .17], fluff: 1, tail: 1, face: 1, eye: [[.72, .50, .10], [.36, .46, .14]], lid: [.30, .13, .08], nose: [.80, .43, .40], pad: [.86, .52, .48],
-    base: [.79, .50, .26], light: [.93, .73, .50], dark: [.60, .31, .12], white: [.97, .95, .91], inner: [.90, .60, .52],
+    name: 'Marmalade', under: 1, kind: 'an orange tabby with white socks and amber-green eyes', stripe: 1, socks: 1, ear: .25, tuft: [.96, .88, .78], lip: [.42, .20, .17], fluff: 1, tail: 1, face: 1, eye: [[.72, .50, .10], [.36, .46, .14]], lid: [.30, .13, .08], nose: [.80, .43, .40], pad: [.86, .52, .48],
+    base: [.79, .50, .26], light: [.93, .73, .50], dark: [.60, .31, .12], white: [.94, .915, .87], inner: [.90, .60, .52],
   },
   ragdoll: {
-    name: 'Juniper', kind: 'a fluffy ragdoll with blue eyes', points: true, ear: 1, tuft: [.80, .73, .66], lip: [.22, .13, .12], fluff: 1.28, tail: 1.35, face: 1.04, eye: [[.20, .48, .88], [.46, .72, .95]], lid: [.13, .085, .075], nose: [.42, .27, .26], pad: [.52, .36, .35],
+    name: 'Juniper', under: 0.7, kind: 'a fluffy ragdoll with blue eyes', points: true, ear: 1, tuft: [.80, .73, .66], lip: [.22, .13, .12], fluff: 1.28, tail: 1.35, face: 1.04, eye: [[.20, .48, .88], [.46, .72, .95]], lid: [.13, .085, .075], nose: [.42, .27, .26], pad: [.52, .36, .35],
     base: [.88, .81, .72], light: [.96, .93, .87], dark: [.33, .235, .19], white: [.985, .97, .94], inner: [.72, .52, .48],
   },
   gray: {
-    name: 'Pebble', kind: 'a plush blue-gray kitten with green eyes', stripe: .55, socks: .30, ear: .30, tuft: [.74, .75, .78], lip: [.20, .17, .19],
-    fluff: 1.08, tail: 1.1, face: 1.02, eye: [[.66, .70, .30], [.34, .50, .30]], lid: [.13, .13, .15], nose: [.36, .33, .37], pad: [.50, .42, .46],
+    name: 'Pebble', under: 0.7, kind: 'a plush blue-gray kitten with green eyes', stripe: .55, socks: .30, ear: .30, tuft: [.74, .75, .78], lip: [.20, .17, .19],
+    fluff: 1.08, tail: 1.1, face: 1.02, eye: [[.62, .60, .28], [.36, .44, .26]], lid: [.13, .13, .15], nose: [.36, .33, .37], pad: [.50, .42, .46],
     base: [.49, .50, .525], light: [.67, .68, .70], dark: [.31, .32, .345], white: [.84, .845, .86], inner: [.70, .54, .55],
   },
   black: {
-    name: 'Inky', kind: 'a jet-black kitten with copper-gold eyes', stripe: .3, socks: 0, ear: .5, tuft: [.27, .25, .26], lip: [.05, .04, .045],
+    name: 'Inky', under: 0.35, kind: 'a jet-black kitten with copper-gold eyes', stripe: .3, socks: 0, ear: .5, tuft: [.27, .25, .26], lip: [.05, .04, .045],
     fluff: 1.04, tail: 1.15, face: 1, eye: [[.98, .68, .10], [.80, .38, .05]], lid: [.05, .045, .05], nose: [.15, .12, .13], pad: [.22, .17, .18],
-    gloss: 1, base: [.15, .14, .147], light: [.235, .22, .225], dark: [.085, .08, .09], white: [.21, .195, .205], inner: [.42, .30, .31],
+    gloss: 1, base: [.15, .14, .147], light: [.235, .22, .225], dark: [.085, .08, .09], white: [.21, .195, .205], inner: [.30, .215, .22],
   },
 };
 export const COATS = C;
@@ -147,7 +152,7 @@ function paint(kind, bone, p, n, rnd) {
     } else if (s === 'tai') d = ss(.15, .55, sin((Z + .9) * 19)) * .9 + ss(-2.05, -2.2, z) * .4;
     else if (s === 'rad' || s === 'tib' || s === 'hum') { d = ss(.35, .75, sin(Y * 30)) * .75 * ss(.1, .22, y); }
     else if (s === 'fem') d = ss(.3, .7, sin((Z * .8 + Y) * 21)) * .8;
-    else if (bone === 'neck') { d = ss(.3, .7, sin((Y - Z * .9) * 22)) * .7; wh = ss(-.05, -.5, n[1] - n[2] * .45); }
+    else if (bone === 'neck') { d = ss(.3, .7, sin((Y - Z * .9) * 22)) * .7; wh = ss(.02, -.62, n[1] - n[2] * .45 + w * .5) * ss(.27, .13, ax + w * .16); }
     else {
       d = ss(.05, .6, sin(Z * 21 + Y * 3.2 + w * 3)) * ss(.78, 1.0, y) * .85;
       d = max(d, line(X, .06) * ss(.7, .95, n[1]));
@@ -263,7 +268,7 @@ export function buildKitten(kind, { strands = 160000, cell = .021 } = {}) {
     const u = [pos[D] - pos[A], pos[D + 1] - pos[A + 1], pos[D + 2] - pos[A + 2]], v = [pos[E] - pos[A], pos[E + 1] - pos[A + 1], pos[E + 2] - pos[A + 2]];
     const ar = hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
     const face = pos[A + 1] > 1.35 && pos[A + 2] > .95, inn = kinds[a] === 2;
-    tot += ar * (inn ? 1.2 : face ? mix(6.5, 2.4, ss(1.35, 1.1, pos[A + 2])) : 1); tri.push(t); cum.push(tot);
+    tot += ar * (inn ? 2.3 : face ? mix(6.5, 2.4, ss(1.35, 1.1, pos[A + 2])) : 1); tri.push(t); cum.push(tot);
   }
   const whisk = 32, N = strands + whisk, root = new Float32Array(N * 3), nr = new Int8Array(N * 4), dr = new Int8Array(N * 4), par = new Float32Array(N * 4), sc = new Uint8Array(N * 4), sI = new Uint8Array(N * 4), sW = new Uint8Array(N * 4);
   const put = (i, p, n, d, L, w, k, c, tip, ids, ws) => {
@@ -274,18 +279,22 @@ export function buildKitten(kind, { strands = 160000, cell = .021 } = {}) {
     const r = R() * tot; let lo = 0, hi = cum.length - 1; while (lo < hi) { const h = lo + hi >> 1; cum[h] < r ? lo = h + 1 : hi = h; }
     const t = tri[lo] * 3, a = idx[t], b = idx[t + 1], c = idx[t + 2]; let u = R(), v = R(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const w = 1 - u - v;
     const I = (arr, k) => arr[a * 3 + k] * w + arr[b * 3 + k] * u + arr[c * 3 + k] * v, p = [I(pos, 0), I(pos, 1), I(pos, 2)], n = [I(nor, 0), I(nor, 1), I(nor, 2)];
-    const ids = si.slice(a * 4, a * 4 + 4), ws = sw.slice(a * 4, a * 4 + 4); let bone = domin[a], L, d, cc, wd = 1, tip = .5;
+    const ids = si.slice(a * 4, a * 4 + 4), ws = sw.slice(a * 4, a * 4 + 4); let bone = domin[a], L, d, cc, wd = 1, tip = 0;
     if (bone === 'earBack' || bone === 'earIn') {
       const k = p[0] > 0 ? 1 : -1, y = p[1]; cc = [I(col, 0), I(col, 1), I(col, 2)].map(q => q <= .0031 ? q * 12.92 : 1.055 * q ** (1 / 2.4) - .055);
       if (bone === 'earBack') { L = mix(.10, .04, ss(1.86, 2.02, y)); d = [k * .2, 1, -.2]; }
-      else { const near = ss(2.18, 1.92, y); L = mix(.03, .17 * o.fluff, near * R()); d = [k * .25, .9, .15]; cc = o.tuft; wd = .5; if (R() < .55) L *= .35; }
+      else { const near = ss(2.20, 1.90, y), side = ss(.10, -.02, abs(p[0]) - .26); L = mix(.055, .20 * o.fluff, near * R() * (.45 + .55 * side)); d = [k * (.15 + .5 * side), .8, .25]; cc = o.tuft; wd = .45; if (R() < .55) { L = min(L, .05); cc = mix3(cc, o.inner, .62); } }
     } else {
       [L, d] = fur(bone, p, n, o); cc = paint(kind, bone, p, n, R());
-      const g = (noise(p[0] * 16, p[1] * 16, p[2] * 16) - .5) * .7, g2 = (noise(p[0] * 16 + 40, p[1] * 16, p[2] * 16) - .5) * .7, e = L > .1 ? 1 : .35; d = [d[0] + g * e, d[1] + g2 * e, d[2]];
+      const g = (noise(p[0] * 16, p[1] * 16, p[2] * 16) - .5) * .7, g2 = (noise(p[0] * 16 + 40, p[1] * 16, p[2] * 16) - .5) * .7, e = L > .1 ? 1.15 : .35, wv = L > .15 ? (noise(p[0] * 5 + 9, p[1] * 5, p[2] * 5) - .5) * 1.5 : 0; d = [d[0] + g * e + wv, d[1] + g2 * e, d[2] + wv * .4];
       wd = mix(.42, 1, ss(.035, .14, L));
     }
+    if (L > .085 && bone[0] !== 'e') { // locks: neighbors lean together toward their tips
+      const l = hypot(...d) || 1, q = lock(p[0], p[1], p[2]), k = .42 / L; d = d.map((v, i) => v / l + clamp((q[i] - p[i]) * k, -.4, .4));
+    }
+    if (L > .05 && bone[0] !== 'e' && R() < .56) { tip = 1; L *= .60 + .2 * R(); wd *= .82; cc = mix3(cc, mix3(o.light, o.white, .25 * o.under), .30 * o.under); } // soft curly down under the guard hairs
     const dn = d[0] * n[0] + d[1] * n[1] + d[2] * n[2]; d = d.map((q, k) => q - n[k] * dn); // lie along the skin
-    const guard = R() < .1 ? 1.25 : 1, sh = .9 + R() * .2; cc = cc.map(q => clamp(q * sh));
+    const guard = R() < .1 ? 1.25 : 1, sh = .94 + R() * .12; cc = cc.map(q => clamp(q * sh));
     put(whisk + i, p, n, d, L * (.62 + R() * .5) * guard, wd, 0, cc, tip, ids, ws);
   }
   for (let i = 0; i < whisk; i++) {
@@ -311,32 +320,33 @@ export function buildKitten(kind, { strands = 160000, cell = .021 } = {}) {
 
   const eyes = [1, -1].map(k => {
     const pivot = new THREE.Group(); pivot.matrixAutoUpdate = false; group.add(pivot);
-    const socket = new THREE.Group(); socket.position.set(EYE.x * k - 0, EYE.y - JOINTS.head[1], EYE.z - JOINTS.head[2]); socket.rotation.set(-.07, .30 * k, .02 * k, 'YXZ'); pivot.add(socket);
+    const socket = new THREE.Group(); socket.position.set(EYE.x * k - 0, EYE.y - JOINTS.head[1], EYE.z - JOINTS.head[2]); socket.rotation.set(-.07, .30 * k, .07 * k, 'YXZ'); pivot.add(socket);
     const ball = new THREE.Mesh(new THREE.SphereGeometry(EYE.r, 40, 28), eyeMaterial(o.eye)); socket.add(ball); ball.receiveShadow = true;
     const NU = 28, NV = 7, lids = [1, -1].map(up => {
       const g = new THREE.BufferGeometry(), n = (NU + 1) * (NV + 1); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
       const cc = new Float32Array(n * 3), ix = [], rim = lin(o.lid), out = lin(paint(kind, 'head', [EYE.x * k, EYE.y + up * .13, EYE.z + .1], [0, 0, 1], .5).map(v => v * .97));
-      for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) { cc.set(mix3(rim, out, ss(.02, .2, j / NV)), (j * (NU + 1) + i) * 3); if (j < NV && i < NU) { const a = j * (NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1; up > 0 ? ix.push(a, b, c, b, d, c) : ix.push(a, c, b, b, c, d); } }
+      for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) { cc.set(mix3(rim, out, ss(.10, .34, j / NV)), (j * (NU + 1) + i) * 3); if (j < NV && i < NU) { const a = j * (NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1; up > 0 ? ix.push(a, b, c, b, d, c) : ix.push(a, c, b, b, c, d); } }
       g.setAttribute('color', new THREE.BufferAttribute(cc, 3)); g.setIndex(ix); const me = new THREE.Mesh(g, lidMaterial()); me.receiveShadow = true; me.frustumCulled = false; socket.add(me); return { me, up };
     });
     // short fur on the lids
     const nF = 5200, lr = new Float32Array(nF * 3), ln = new Int8Array(nF * 4), ld = new Int8Array(nF * 4), lp = new Float32Array(nF * 4), lc = new Uint8Array(nF * 4);
     for (let i = 0; i < nF; i++) {
       const up = R() < .62 ? 1 : -1, a = (R() * 2 - 1) * .985, t = .035 + .9 * R() ** .8, el = mix(-.2 * (1 - a * a), up * 1.45, t ** 1.2), az = a * 1.16, sx = k * (az > 0 ? 1 : 1);
-      const px = EYE.x * k + sin(az + .3 * k) * cos(el) * .128, py = EYE.y + sin(el) * .128, pz = EYE.z + cos(az) * cos(el) * .128, c = mix3(paint(kind, 'head', [px, py, pz], [0, 0, 1], R()), o.lid, ss(.11, .03, t) * .7);
-      lr.set([a, up, t], i * 3); ln.set([0, 0, 127, 0], i * 4); ld.set([sx * 45 + (R() - .5) * 50, 0, 0, 64], i * 4); lp.set([mix(.014, .040, ss(.03, .4, t)) * (.7 + R() * .5), R(), .42, R()], i * 4); const jit = .88 + R() * .22; lc.set(lin(c.map(q => clamp(q * jit))).map(v => sqrt(clamp(v)) * 255), i * 4);
+      const px = EYE.x * k + sin(az + .3 * k) * cos(el) * EYE.r * 1.1, py = EYE.y + sin(el) * EYE.r * 1.1, pz = EYE.z + cos(az) * cos(el) * EYE.r * 1.1, c = mix3(paint(kind, 'head', [px, py, pz], [0, 0, 1], R()), o.lid, ss(.20, .05, t) * .85);
+      lr.set([a, up, t], i * 3); ln.set([0, 0, 127, 0], i * 4); ld.set([sx * 45 + (R() - .5) * 50, 0, 0, 64], i * 4); lp.set([mix(.012, .060, ss(.03, .55, t)) * (.7 + R() * .5), R(), .42, R()], i * 4); const jit = .88 + R() * .22; lc.set(lin(c.map(q => clamp(q * jit))).map(v => sqrt(clamp(v)) * 255), i * 4);
     }
     const lg = new THREE.InstancedBufferGeometry(); lg.setAttribute('position', fg.attributes.position); lg.setAttribute('normal', fg.attributes.normal); lg.setIndex(fg.index);
     for (const [n, a, s, q] of [['aRoot', lr, 3], ['aN', ln, 4, true], ['aD', ld, 4, true], ['aP', lp, 4], ['aC', lc, 4, true]]) lg.setAttribute(n, new THREE.InstancedBufferAttribute(a, s, !!q)); lg.instanceCount = nF;
     const LU = { uS: { value: socket.matrixWorld }, uOpen: { value: 1 }, uR: { value: EYE.r } }, lash = new THREE.Mesh(lg, furMaterial({ ...U, uWide: { value: 1 } }, LU)); lash.receiveShadow = true; lash.frustumCulled = false; lash.matrixAutoUpdate = false; group.add(lash);
     let last = -1;
     const setLid = open => { // 0 closed .. 1 wide
+      open = clamp(open) ** .6; // kittens keep their eyes round until they are nearly shut
       open = Math.round(open * 200) / 200; if (open === last) return; last = open; LU.uOpen.value = open;
       for (const { me, up } of lids) {
         const P = me.geometry.attributes.position.array, Nn = me.geometry.attributes.normal.array;
         for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
-          const a = (i / NU * 2 - 1), A = 1.16, az = a * A, arc = max(0, 1 - a * a), ed = up > 0 ? mix(-.20 * arc, .93 * arc ** .5 - .02, open) : mix(-.22 * arc, -.86 * arc ** .55, open);
-          const t = j / NV, el = mix(ed, up * 1.45, t ** 1.2), az2 = az, r = EYE.r * (1.022 + .13 * ss(.05, .5, t) * ss(1.2, .55, t)), q = (j * (NU + 1) + i) * 3;
+          const a = (i / NU * 2 - 1), A = 1.16, az = a * A, arc = max(0, 1 - a * a), ed = up > 0 ? mix(-.20 * arc, .98 * arc ** .72 - .02, open) : mix(-.22 * arc, -.86 * arc ** .55, open);
+          const t = j / NV, el = mix(ed, up * 1.45, t ** 1.2), az2 = az, r = EYE.r * (1.022 + .075 * ss(.05, .5, t) * ss(1.2, .55, t)), q = (j * (NU + 1) + i) * 3;
           const nx = sin(az2) * cos(el), ny = sin(el), nz = cos(az2) * cos(el); P[q] = nx * r; P[q + 1] = ny * r; P[q + 2] = nz * r; const rl = j === 0 ? .8 : 0; Nn[q] = nx; Nn[q + 1] = ny - up * rl; Nn[q + 2] = nz;
         }
         me.geometry.attributes.position.needsUpdate = me.geometry.attributes.normal.needsUpdate = true;

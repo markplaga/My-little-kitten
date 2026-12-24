@@ -3,7 +3,7 @@
 A lifelike 3D kitten that keeps you company, in the browser. Stroke it, talk to it, throw it some yarn, and watch what it's thinking.
 
 ![Marmalade, an orange tabby kitten, batting a ball of yarn](docs/yarn.webp)
-![Juniper, a blue-eyed ragdoll kitten, sitting among daisies](docs/meadow.webp)
+![Juniper, a ragdoll kitten, among daisies in the sun](docs/meadow.webp)
 ![A kitten in a plaid cat bed in front of a log fire](docs/cabin.webp)
 ![Pebble, a gray kitten with green eyes](docs/gray.webp)
 ![Inky, a black kitten with copper-gold eyes](docs/black.webp)
@@ -43,7 +43,7 @@ There is no build step: the page is plain files. To put it online with GitHub Pa
 
 ## How it's made
 
-- The kitten's body is a mathematical shape, turned into a mesh as the page loads and covered in up to 170,000 strands of fur, each lit like real hair.
+- The kitten's body is a mathematical shape, turned into a mesh as the page loads and covered in up to 210,000 strands of fur: long guard hairs over soft curly down, gathered in small locks and lit like real hair.
 - Movement comes from a skeleton with springs on every joint. The paws take real steps and stay put on the ground; nothing is a recorded animation.
 - Purrs, meows and crunching are made live from scratch, with no recordings.
 - As it loads, the page times itself and picks a level of detail the device can draw smoothly.
