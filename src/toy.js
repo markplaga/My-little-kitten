@@ -33,23 +33,24 @@ const mat = (c, r = .8, o = {}) => new THREE.MeshStandardMaterial({ color: c, ro
 // A ball of yarn: hold it, throw it, and the kitten bats it about. Rolls, bounces and drags its loose end.
 export class Ball {
   constructor(scene) {
-    this.on = false; this.R = .27; this.pos = V(0, 1, 3); this.vel = V(); this.aim = V(); this.speed = 0; this.cool = 0; this.held = false; this.radius = 4; this.blocks = []; this.N = 1; this.seg = 0;
+    this.on = false; this.R = .27; this.mouth = null; this.fresh = false; this.taken = false; this.pos = V(0, 1, 3); this.vel = V(); this.aim = V(); this.speed = 0; this.cool = 0; this.held = false; this.radius = 4; this.blocks = []; this.N = 1; this.seg = 0;
     const g = this.group = new THREE.Group(); g.visible = false; scene.add(g); const wool = mat(0xc8475a, .95), R = this.R, ball = this.ball = new THREE.Group(); g.add(ball);
     ball.add(new THREE.Mesh(new THREE.SphereGeometry(R * .93, 24, 18), mat(0x7d2434, 1))); let s = 5; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647; const ring = new THREE.TorusGeometry(1, .062, 6, 44), im = new THREE.InstancedMesh(ring, wool, 120), M = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
     for (let i = 0; i < 120; i++) { const bundle = Math.floor(i / 8), a = ((bundle * 7919) % 97) / 97 * 6.28, b = ((bundle * 104729) % 89) / 89 * 3.14, off = (i % 8 - 3.5) * .115; q.setFromEuler(new THREE.Euler(a + rnd() * .05, b + rnd() * .05, 0)); const rr = Math.sqrt(1 - off * off) * R * (.955 + bundle * .0036); im.setMatrixAt(i, M.compose(V(0, 0, off * R).applyQuaternion(q), q, V(rr, rr, R * .9))); im.setColorAt(i, c.setHSL(.975 + rnd() * .012, .52, .42 + rnd() * .14)); } im.castShadow = im.receiveShadow = true; ball.add(im);
     this.end = Array.from({ length: 18 }, () => V(0, .03, 0)); this.old = this.end.map(p => p.clone()); this.line = new THREE.Mesh(new THREE.BufferGeometry(), wool); this.line.frustumCulled = false; this.line.castShadow = true; g.add(this.line);
   }
-  show(v, at) { this.on = v; this.group.visible = v; if (v && at) { this.pos.copy(at); this.vel.set(0, 0, 0); this.held = false; this.end.forEach((p, i) => { p.copy(at); this.old[i].copy(at); }); } }
-  hit(v) { this.cool = .3; if (this.held) return; this.vel.set(v.x * 1.15, 2 + v.y * .9, v.z * 1.25); }
-  toss(to, T = .62) { this.held = false; this.vel.set((to.x - this.pos.x) / T, (this.R - this.pos.y) / T + 21 * T, (to.z - this.pos.z) / T); }
+  show(v, at) { this.on = v; this.group.visible = v; if (v && at) { this.pos.copy(at); this.vel.set(0, 0, 0); this.held = false; this.mouth = null; this.fresh = false; this.end.forEach((p, i) => { p.copy(at); this.old[i].copy(at); }); } }
+  claim() {} // a visiting puppy fetches it: `mouth` says where it is carried, `fresh` that it was just thrown
+  hit(v) { this.cool = .3; if (this.held || this.mouth) return; this.fresh = true; this.vel.set(v.x * 1.15, 2 + v.y * .9, v.z * 1.25); }
+  toss(to, T = .62) { this.held = false; this.mouth = null; this.fresh = true; this.vel.set((to.x - this.pos.x) / T, (this.R - this.pos.y) / T + 21 * T, (to.z - this.pos.z) / T); }
   update(dt, cam, rig) {
     if (!this.on) return; this.cool -= dt; const p = this.pos, v = this.vel, R = this.R, b4 = p.clone(), S = Math.max(1, Math.ceil(dt / .01)), h = dt / S;
     for (let i = 0; i < S; i++) {
-      if (this.held) { p.lerp(this.aim, 1 - Math.exp(-h * 18)); v.set(0, 0, 0); } else {
+      if (this.mouth) { p.lerp(this.mouth(), 1 - Math.exp(-h * 45)); v.set(0, 0, 0); } else if (this.held) { p.lerp(this.aim, 1 - Math.exp(-h * 18)); v.set(0, 0, 0); } else {
         v.y -= 42 * h; p.addScaledVector(v, h); if (p.y < R) { p.y = R; if (v.y < -1.4) { this.onbounce?.(-v.y); v.y *= -.5; } else v.y = 0; } if (p.y < R + .02) { const k = Math.exp(-h * .85); v.x *= k; v.z *= k; if (Math.hypot(v.x, v.z) < .12) v.x = v.z = 0; }
         const l = Math.hypot(p.x, p.z), m = this.radius + .7; if (l > m) { const nx = p.x / l, nz = p.z / l, d = v.x * nx + v.z * nz; if (d > 0) { p.x = nx * m; p.z = nz * m; v.x -= 1.6 * d * nx; v.z -= 1.6 * d * nz; } }
         for (const b of this.blocks) { const dx = p.x - b[0], dz = p.z - b[1], q = Math.hypot(dx, dz) || 1, r = b[2] + R; if (q < r) { const nx = dx / q, nz = dz / q, d = v.x * nx + v.z * nz; p.x = b[0] + nx * r; p.z = b[1] + nz * r; if (d < 0) { v.x -= 1.6 * d * nx; v.z -= 1.6 * d * nz; } } }
-        if (rig && p.y < 1) for (const n of [-.75, -.25, .25]) { const c = rig.local(0, 0, n), dx = p.x - c.x, dz = p.z - c.z, q = Math.hypot(dx, dz) || 1; if (q < .55) { p.x = c.x + dx / q * .55; p.z = c.z + dz / q * .55; v.x += dx / q * .5; v.z += dz / q * .5; } }
+        if (rig && p.y < 1) for (const o of [rig, ...(this.others ?? [])]) for (const n of [-.75, -.25, .25]) { const c = o.local(0, 0, n), dx = p.x - c.x, dz = p.z - c.z, q = Math.hypot(dx, dz) || 1; if (q < .55) { p.x = c.x + dx / q * .55; p.z = c.z + dz / q * .55; v.x += dx / q * .5; v.z += dz / q * .5; } }
       }
     }
     const d = p.clone().sub(b4); this.speed += (d.length() / Math.max(dt, .001) - this.speed) * Math.min(1, dt * 10); const flat = Math.hypot(d.x, d.z); if (flat > 1e-5) this.ball.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(d.z, 0, -d.x).normalize(), flat / R)); this.ball.position.copy(p);

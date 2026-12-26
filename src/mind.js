@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { ACTIONS, pose } from './actions.js';
 import { REST } from './rig.js';
 import { THOUGHTS } from './talk.js';
+import { fancy } from './pal.js';
 const { sin, cos, PI, max, min, abs, random, hypot, exp } = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; }, pick = a => a[random() * a.length | 0], clamp = (x, a, b) => min(b, max(a, x));
 
-const COSY = ['sit', 'stand', 'lie', 'loaf', 'sleep', 'groom', 'washside', 'knead', 'yawn', 'meow', 'roll', 'scratch', 'shake', 'swat', 'swatturn', 'boop', 'beg', 'eat', 'sniff', 'stretch', 'wrapped', 'unbox'];
+const COSY = ['sit', 'stand', 'lie', 'loaf', 'sleep', 'groom', 'washside', 'knead', 'yawn', 'meow', 'roll', 'scratch', 'shake', 'swat', 'swatturn', 'boop', 'beg', 'eat', 'sniff', 'stretch', 'wrapped', 'unbox', 'meet'];
 export class Mind {
   constructor(rig, voice, toy, camera, think) {
     Object.assign(this, { rig, voice, toy, camera, think }); this.play = .6; this.love = .55; this.energy = .8; this.purring = 0; this.radius = 3.4; this.blocks = [];
@@ -14,8 +15,10 @@ export class Mind {
   }
   // the cat bed, in places that have one: some things are done in it, others outside it
   get inBed() { return !!this.bed && hypot(this.rig.pos.x - this.bed.x, this.rig.pos.z - this.bed.z) < 1.25; }
+  get palInBed() { return !!this.bed && !!this.pal && hypot(this.pal.rig.pos.x - this.bed.x, this.pal.rig.pos.z - this.bed.z) < 1.25; } // one bed, one animal: the other lies down where it is
   start(name, o = {}) {
-    if (this.bed && !['bedin', 'bedout'].includes(name)) { if (this.inBed ? !COSY.includes(name) : ['sleep', 'loaf', 'knead'].includes(name)) { this.after = [name, o]; name = this.inBed ? 'bedout' : 'bedin'; o = {}; } else this.after = null; }
+    if (name === 'bedin' && this.palInBed && !this.inBed) name = 'loaf';
+    if (this.bed && !(this.palInBed && !this.inBed && ['sleep', 'loaf', 'knead'].includes(name)) && !['bedin', 'bedout'].includes(name)) { if (this.inBed ? !COSY.includes(name) : ['sleep', 'loaf', 'knead'].includes(name)) { this.after = [name, o]; name = this.inBed ? 'bedout' : 'bedin'; o = {}; } else this.after = null; }
     const r = this.rig; r.rate = {}; r.breathRate = 1; r.gait = null; this.from = this.a?.name ?? 'sit';
     this.a = { name, def: ACTIONS[name], t: 0, dt: 0, rig: r, mind: this, first: true, side: random() < .5 ? 1 : -1, mem: {}, from: this.from, dur: undefined, ...o };
     if (name === 'walk' && !o.to) this.a.to = this.spot(); this.onstart?.(name);
@@ -42,13 +45,20 @@ export class Mind {
     const r = this.rig; if (!r.gait) { r.gait = { phase: 0 }; r.set({ ...REST }); } Object.assign(r.gait, G); r.gait.speed = speed; r.gait.freq = max(.5, speed / G.stride); r.gait.phase = (r.gait.phase + this.a.dt * r.gait.freq) % 1;
     const ph = r.gait.phase * 2 * PI, run = kind === 'run', trot = kind === 'trot';
     r.set({ hipY: 1.10 + (run ? .10 * sin(ph + 1) : trot ? .04 * sin(ph * 2) : .022 * sin(ph * 2)), chestY: 1.17 + (run ? .11 * sin(ph - 1.6) : trot ? .04 * sin(ph * 2 + .5) : .022 * sin(ph * 2 + 1.5)), arch: run ? .34 * sin(ph + 2.4) : 0, roll: run ? 0 : .045 * sin(ph), bendY: run ? 0 : .10 * sin(ph + .6), twist: run ? 0 : -.06 * sin(ph),
-      jump: run ? max(0, sin(ph - .6)) * .10 : 0, tailP: run ? .25 : .62, tailC: run ? .1 : 1.0, tailW: .14, neckF: .04 + .02 * sin(ph * 2), headP: .02 * sin(ph * 2 + 1), headFree: 0, z: 0, x: 0 });
+      jump: run ? max(0, sin(ph - .6)) * .10 : 0, tailP: run ? .25 : .62, tailC: run ? .1 : 1.0, tailW: .14, neckF: .04 + .02 * sin(ph * 2), headP: .02 * sin(ph * 2 + 1), headFree: 0, z: 0, x: 0, neckP: 0, headR: 0, earB: 0, jaw: 0, tongue: 0 }); // everything that attend() adds to has to start from rest again
     for (const k of ['hipY', 'chestY', 'arch', 'roll', 'bendY', 'twist', 'jump']) r.rate[k] = 18;
   }
-  slide(d) { const r = this.rig; r.pos.addScaledVector(r.fwd, d); const l = hypot(r.pos.x, r.pos.z), R = this.radius + .8; if (l > R) r.pos.multiplyScalar(R / l); for (const b of this.blocks) { if (b.bed && this.a.free) continue; const dx = r.pos.x - b[0], dz = r.pos.z - b[1], q = hypot(dx, dz) || 1, m = b[2] + .65; if (q < m) { r.pos.x = b[0] + dx / q * m; r.pos.z = b[1] + dz / q * m; } } }
+  slide(d) { const r = this.rig; r.pos.addScaledVector(r.fwd, d); const l = hypot(r.pos.x, r.pos.z), R = this.radius + .8; if (this.a.out) return; if (l > R) r.pos.multiplyScalar(R / l); for (const b of this.blocks) { if (b.bed && this.a.free) continue; const dx = r.pos.x - b[0], dz = r.pos.z - b[1], q = hypot(dx, dz) || 1, m = b[2] + .65; if (q < m) { const o = min(m, q + (this.pal ? max(.2, abs(d)) : 9)); r.pos.x = b[0] + dx / q * o; r.pos.z = b[1] + dz / q * o; } } }
+  // two animals never stand in one another: each moves itself out of the way
+  shove(dt) {
+    if (!this.pal || this.a.free || this.a.out || !this.pal.seen) return; const r = this.rig, P = this.pal.rig, BODY = [[-.55, .42], [.1, .42], [.75, .40], [1.35, .34]]; let x = 0, z = 0, deep = 0; if (hypot(r.pos.x - P.pos.x, r.pos.z - P.pos.z) > 3.6) return;
+    for (const [i, ri] of BODY) for (const [j, rj] of BODY) { const p = r.local(0, 0, i), q = P.local(0, 0, j), dx = p.x - q.x, dz = p.z - q.z, d = hypot(dx, dz) || .01, o = ri + rj - d; if (o > deep) { deep = o; x = dx / d * o; z = dz / d * o; } }
+    if (deep < (this.a.def.move ? .01 : .12)) return; const k = min(1, dt * (this.a.def.move ? 22 : 9)), c = .22 / max(.22, deep * k); r.pos.x += (x || .01) * k * c; r.pos.z += z * k * c; const l = hypot(r.pos.x, r.pos.z), R = this.radius + .8; if (l > R) { r.pos.x *= R / l; r.pos.z *= R / l; }
+  }
   go(to, kind, top, a) { // returns the distance left
     const r = this.rig, d = V().subVectors(to, r.pos); d.y = 0; const dist = d.length(), want = Math.atan2(d.x, d.z);
     let off = wrap(want - r.heading); for (const b of this.blocks) { if (b.bed && a.free) continue; const f = r.toLocal(V(b[0], 0, b[1])); if (f.z > 0 && f.z < b[2] + 1.4 && abs(f.x) < b[2] + .5 && dist > f.z) off -= (f.x > 0 ? 1 : -1) * 1.1; }
+    if (this.pal?.seen && (!a.def.pal || a.def.dodge) && !a.free) { const f = r.toLocal(this.pal.rig.pos); if (f.z > 0 && f.z < 2.6 && abs(f.x) < 1.2 && dist > f.z) off -= (f.x > 0 ? 1 : -1) * 1.3; }
     a.v = (a.v ?? 0) + (top * clamp(1.15 - abs(off) * .75, .22, 1) * clamp(dist * 1.6, .35, 1) - (a.v ?? 0)) * min(1, a.dt * 4); r.heading += clamp(off * 3.2, -3.2, 3.2) * a.dt * (kind === 'walk' ? .75 : 1.2);
     this.gait(kind, max(.35, a.v)); r.set({ bendY: r.t.bendY + clamp(off, -1, 1) * .5, headY: clamp(off * .6, -.6, .6) }); this.slide(a.v * a.dt); return dist;
   }
@@ -62,7 +72,7 @@ export class Mind {
     if (!d.move && r.gait) { r.gait = null; r.rate = {}; }
     r.pupilT = clamp(1.05 - this.bright * .95 + this.play * .12, .08, 1);
     let done = d.run(a); a.first = false; a.t += dt;
-    if (this.petting) this.petted(dt);
+    this.shove(dt); if (this.petting) this.petted(dt);
     this.attend(dt, a); if (done) this.next();
     if (this.toyOn && this.auto && d.idle && a.t > .5 && a.name !== 'sleep') this.hunt(dt); else this.huntT = 0;
     this.energy = clamp(this.energy + dt * (a.name === 'sleep' ? .03 : d.move ? -.006 : -.0012), .05, 1); this.play = clamp(this.play + dt * .003, 0, 1); this.love = clamp(this.love - dt * .0008, 0, 1);
@@ -70,8 +80,8 @@ export class Mind {
   }
   petted(dt) { this.sincePet = 0; this.purr(1); this.love = min(1, this.love + dt * .06); const r = this.rig, w = sin(r.time * 1.6); if (['stand', 'sit', 'lie', 'loaf'].includes(this.a.name)) { const c = r.toLocal(this.petAt ?? r.pos), side = clamp(c.x * 2, -1, 1); r.t.lidL = r.t.lidR = .10; r.t.headP = (r.t.headP || 0) + .20; r.t.headR = -side * .28 + .06 * w; r.t.neckF = .06; r.t.chestY += .04; r.t.tailP += .2; r.t.earB = .22; this.a.dur = max(this.a.dur ?? 0, this.a.t + 1.2); } }
   attend(dt, a) { // where the eyes and head go
-    const r = this.rig; this.watchT -= dt; if (this.watchT < 0) { this.watchT = 1.6 + random() * 4; this.watch = random() < .62 ? 'you' : 'about'; if (this.watch === 'about') this.spotAt = r.local((random() - .5) * 7, .3 + random() * 2.4, 2 + random() * 4); }
-    const tgt = this.toyOn && a.name !== 'sleep' ? this.toyPos() : (this.cursorT -= dt) > 0 && this.cursor && a.name !== 'sleep' ? this.cursor : this.watch === 'you' || !this.spotAt ? this.camera.position : this.spotAt; this.lookAt.lerp(tgt, 1 - exp(-dt * (this.toyOn ? 14 : 7)));
+    const r = this.rig; this.watchT -= dt; if (this.watchT < 0) { this.watchT = 1.6 + random() * 4; this.watch = this.pal && random() < .5 ? 'pal' : random() < .62 ? 'you' : 'about'; if (this.watch === 'about') this.spotAt = r.local((random() - .5) * 7, .3 + random() * 2.4, 2 + random() * 4); }
+    const tgt = this.pal && a.def.pal ? this.pal.rig.at('head') : this.toyOn && a.name !== 'sleep' ? this.toyPos() : (this.cursorT -= dt) > 0 && this.cursor && a.name !== 'sleep' ? this.cursor : this.watch === 'pal' && this.pal ? this.pal.rig.at('head') : this.watch === 'you' || !this.spotAt ? this.camera.position : this.spotAt; this.lookAt.lerp(tgt, 1 - exp(-dt * (this.toyOn ? 14 : 7)));
     r.gaze.copy(this.lookAt); const look = (d => d === undefined ? 1 : d)(a.def.look) * (this.petting ? .35 : 1); r.gazeW += ((a.def.look === 0 ? .25 : 1) - r.gazeW) * min(1, dt * 5);
     if (look > 0) {
       const h = r.headPoint(), v = this.lookAt.clone().sub(h); let yaw = wrap(Math.atan2(v.x, v.z) - r.heading), pit = Math.atan2(v.y, hypot(v.x, v.z)); if (abs(yaw) > 2.2) yaw = pit = 0;
@@ -97,6 +107,7 @@ export class Mind {
     if (this.toyOn && this.auto) return this.start(['swat', 'pounce', 'stalk', 'trot'].includes(n) ? 'stand' : 'sit', { dur: 6 });
     if (n === 'sleep') { this.queue = [['yawn'], ['stretch']]; return this.start('lie', { dur: 1.2 }); } if (n === 'roll') return this.start('lie', { dur: 3 });
     if (!this.auto) return this.start(['walk', 'hop', 'stand', 'chase', 'arch', 'shake'].includes(n) ? 'stand' : n === 'lie' || n === 'loaf' ? n : 'sit', { dur: 8 });
+    if (this.pal?.seen && (this.palT = (this.palT ?? 1) + 1) > 1 && random() < .6) { this.palT = 0; const k = fancy(this); if (!this.palInBed || ['hello', 'spook'].includes(k)) return this.start(k); }
     const w = { sit: 2.4, stand: 1, walk: 3.2, lie: 1.1, loaf: 1, groom: 1.5, washside: .9, stretch: .8, yawn: .6 + (1 - this.energy), roll: .7 * this.love + .2, scratch: .5, shake: .3, meow: .5, knead: .6 * this.love, sniff: 1, chase: .45 * this.play, hop: .7 * this.play * this.energy, pounce: .4 * this.play, nuzzle: .9 * this.love, sleep: this.energy < .35 ? 4 : .12, beg: .3 };
     if (this.bed) { w.loaf *= 1.8; w.sleep *= 2; } delete w[n]; if (['walk', 'hop', 'chase'].includes(n)) { delete w.walk; delete w.hop; w.sit *= 2; } if (['lie', 'loaf'].includes(n)) { w.stretch *= 2; w.roll *= 2; w.sleep *= 2; }
     let s = random() * Object.values(w).reduce((x, y) => x + y); for (const k in w) if ((s -= w[k]) < 0) { if (k === 'nuzzle') { this.queue = [['nuzzle']]; const c = this.camera.position.clone(); c.y = 0; return this.start('walk', { to: c.setLength(min(this.radius * .8, c.length())) }); } return this.start(k); }

@@ -6,7 +6,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THR
 const J = Object.fromEntries(Object.entries(JOINTS).map(([k, v]) => [k, V(...v)]));
 const off = (a, b) => J[b].clone().sub(J[a]);
 const X = V(1), Y = V(0, 1), Z = V(0, 0, 1), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-const LEGS = ['FL', 'FR', 'HL', 'HR'];
+export const LEGS = ['FL', 'FR', 'HL', 'HR'];
 
 // All angles in radians, lengths in dm. Positive pitch = nose up. bodyspace: 1 = the paw is held relative to the body, not the floor.
 export const REST = {
@@ -16,7 +16,7 @@ export const REST = {
   FLx: .21, FLy: 0, FLz: .56, FLp: 0, FLg: 1, FLb: 0, FRx: -.21, FRy: 0, FRz: .56, FRp: 0, FRg: 1, FRb: 0,
   HLx: .23, HLy: 0, HLz: -.64, HLp: 0, HLg: 1, HLb: 0, HRx: -.23, HRy: 0, HRz: -.64, HRp: 0, HRg: 1, HRb: 0,
 };
-const KEYS = Object.keys(REST);
+export const KEYS = Object.keys(REST);
 const RATE = k => /^(lid|jaw|tongue|ear)/.test(k) ? 22 : /^head/.test(k) ? 8 : /^(tail)/.test(k) ? 5 : /^[FH][LR]/.test(k) ? 13 : /jump/.test(k) ? 40 : 7.5;
 
 const basis = (dir, pole) => { const y = dir.clone().normalize(), x = V().crossVectors(y, pole).normalize(), z = V().crossVectors(x, y); return new THREE.Matrix4().makeBasis(x, y, z); };
@@ -162,5 +162,7 @@ export class Rig {
     const end = A.clone().addScaledVector(d, D);
     q[B[a]].setFromRotationMatrix(basis(mid.clone().sub(A), pp).multiply(this.bi[a])); q[B[b]].setFromRotationMatrix(basis(end.clone().sub(mid), pp).multiply(this.bi[b])); w[B[b]].copy(mid);
   }
+  at(n) { return this.w[B[n]]; } // a joint by name: two species number their bones differently
+  turn(n) { return this.q[B[n]]; }
   headPoint(x = 0, y = .16, z = .2) { return V(x, y, z).applyQuaternion(this.q[B.head]).add(this.w[B.head]); }
 }

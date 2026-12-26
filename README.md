@@ -8,6 +8,8 @@ A lifelike 3D kitten that keeps you company, in the browser. Stroke it, talk to 
 ![Pebble, a gray kitten with green eyes](docs/gray.webp)
 ![Inky, a black kitten with copper-gold eyes](docs/black.webp)
 
+![Waffles, a beagle puppy, and Marmalade, a kitten, nose to nose among daisies](docs/visit.webp)
+
 ## What you can do
 
 - **Talk to it.** Type or speak. It purrs, trills or meows back, and a thought bubble shows what's on its mind.
@@ -16,6 +18,7 @@ A lifelike 3D kitten that keeps you company, in the browser. Stroke it, talk to 
 - **Call it over.** Tap the floor and it trots there.
 - **Ask for tricks.** Two dozen, including walk, roll over, stretch, wash, pounce, knead, yawn, loaf, zoomies and sleep. Left alone, it chooses for itself.
 - **Four kittens.** Marmalade, an orange tabby; Juniper, a ragdoll with blue eyes; Pebble, a plush gray with green eyes; and Inky, jet black with copper-gold eyes.
+- **Invite a puppy.** Tap **Friend** and pick one of five from [My little puppy](https://github.com/markplaga/My-little-puppy). The kitten puffs up first, then sniffs noses, rubs against it, washes its ears, goes for its tail, plays tag and curls up beside it. They sort it out by themselves, or you can ask either one. Stroke the visitor, share the toys, or call it by name: “Waffles, roll over”.
 - **Six places.** Lounge, log cabin, fireside, meadow, loft and a terrace in Venice. In the cabin the kitten has its own bed by the fire: it walks in, turns round and settles down to sleep. Tap the bed to send it there.
 - **Your own light.** Time of day, sun direction, brightness, warmth and lamps.
 - **Take its photo** with the camera button and save it.
@@ -36,7 +39,7 @@ Add this to the address, and the kitten arrives in a white box tied with a red v
 
 ```
 npm start     # then open http://localhost:8000
-npm test      # runs every trick, five minutes of free play, the toys, the talk and all six places
+npm test      # runs every trick, five minutes of free play, the toys, the talk, all six places and a visiting puppy
 ```
 
 There is no build step: the page is plain files. To put it online with GitHub Pages, open Settings, then Pages, and choose the `main` branch and the root folder.
